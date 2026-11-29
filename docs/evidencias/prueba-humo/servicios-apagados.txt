@@ -1,0 +1,4 @@
+
+[PRUEBA] 1. Salud de los microservicios y fotografía de ejemplo
+[ERROR] 1. Salud de los microservicios y fotografía de ejemplo: ConnectException
+Codigo de salida: 1

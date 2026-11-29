@@ -211,6 +211,160 @@ Ejecución del workflow `CI - GestiLab` sobre `main` con todo integrado (commit 
 
 
 
+## Instalación desde cero
+
+### Requisitos
+
+- Git.
+- Docker con Docker Compose.
+- Java 21 para ejecutar la prueba de humo.
+
+### Descargar el repositorio
+
+```bash
+git clone https://github.com/GestiLab/gestilab.git
+cd gestilab
+```
+
+### Arranque del backend
+
+El arranque integrado mediante Docker Compose está
+pendiente de SCRUM-28 y SCRUM-32.
+
+El procedimiento de despliegue local en Kubernetes
+se encuentra en [k8s/README.md](k8s/README.md).
+
+### Puertos y servicios
+
+| Servicio | Dirección |
+|---|---|
+| Inventario | http://localhost:8080 |
+| Salud de inventario | http://localhost:8081/salud |
+| Préstamos | http://localhost:8090 |
+| Salud de préstamos | http://localhost:8091/salud |
+| Keycloak | http://localhost:8180 |
+| Cliente Angular local | http://localhost:4200 |
+
+### Usuarios de prueba
+
+Las contraseñas siguientes son valores de ejemplo,
+exclusivamente para entornos de desarrollo.
+
+| Usuario | Contraseña de ejemplo | Rol |
+|---|---|---|
+| usuario.prueba | Usuario123! | usuario |
+| auxiliar.prueba | Auxiliar123! | auxiliar |
+
+Keycloak administra la identidad, los tokens JWT
+y los roles de los usuarios.
+
+RabbitMQ transporta los eventos de cambio de estado
+entre los microservicios de préstamos e inventario.
+
+## Prueba de humo (SCRUM-33)
+
+La prueba de humo está implementada en Java 21,
+utilizando HttpClient y la biblioteca estándar de Java.
+
+Archivo: [PruebaHumo.java](scripts/PruebaHumo.java).
+
+Con el backend integrado y saludable, ejecutar:
+
+```bash
+java scripts/PruebaHumo.java --entorno-pruebas
+```
+
+La prueba verifica:
+
+- Salud de los microservicios.
+- Obtención de tokens reales de Keycloak.
+- Seguridad HTTP 401, 403 y 200.
+- Solicitud de una unidad que requiere autorización.
+- Autorización y conservación de fechas.
+- Entrega con fotografía.
+- Cambio de estado de la unidad mediante eventos.
+- Devolución con fotografía.
+- Consulta del listado de retrasos.
+
+El programa devuelve código 0 si todas las
+validaciones son exitosas y código 1 si alguna falla,
+identificando el paso correspondiente.
+
+No ejecutar contra producción, ya que crea datos
+de prueba.
+
+### Evidencias
+
+- Compilación con Java 21: exitosa.
+- Detección de servicios apagados: exitosa.
+- Código de salida ante el fallo: 1.
+- [Evidencia de fallo controlado](docs/evidencias/prueba-humo/servicios-apagados.txt).
+- Ejecución integral contra el backend: pendiente.
+
+## Informe de cobertura
+
+Los informes se obtuvieron de GitHub Actions
+mediante JaCoCo y LCOV.
+
+| Componente | Líneas | Ramas |
+|---|---:|---:|
+| inventario-service | 95,45% | 88,14% |
+| prestamos-service | 93,63% | 81,50% |
+| Cliente Angular | 100% | 100% |
+
+### Informes originales
+
+- [Resumen de cobertura](docs/cobertura/resumen.md).
+- [JaCoCo Inventario XML](docs/cobertura/inventario-service/jacoco.xml).
+- [JaCoCo Inventario CSV](docs/cobertura/inventario-service/jacoco.csv).
+- [JaCoCo Préstamos XML](docs/cobertura/prestamos-service/jacoco.xml).
+- [JaCoCo Préstamos CSV](docs/cobertura/prestamos-service/jacoco.csv).
+- [LCOV Angular](docs/cobertura/cliente/lcov.info).
+
+### Integración continua y calidad
+
+- [CI exitoso en main](https://github.com/GestiLab/gestilab/actions/runs/46119241710).
+- [SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
+
+## Mediciones de calidad
+
+| Requisito | Indicador | Resultado provisional | Umbral |
+|---|---|---|---|
+| RQ-01 | Archivos modificados en préstamos | 0 | 0 |
+| RQ-01 | Archivos de código modificados en inventario | 0 | 0 |
+| RQ-01 | Registros nuevos en archivos de datos | 0 | <= 1 |
+| RQ-01 | Tiempo para incorporar un tipo | 1 segundo | < 30 minutos |
+| RQ-01 | Pruebas de ambos servicios | 2/2 conjuntos en verde | 2/2 |
+| RQ-02 | Cobertura del dominio de inventario | 100% | >= 70% |
+| RQ-02 | Cobertura del dominio de préstamos | 93,85% | >= 70% |
+| RQ-02 | Tiempo de pruebas por servicio | Pendiente | < 60 segundos |
+| RQ-02 | Llamadas directas al reloj del sistema | Pendiente | 0 |
+| RQ-02 | Pruebas con fecha adelantada un año | Pendiente | Mismo resultado |
+| RQ-02 | Inversión de la regla de retrasos | Pendiente | Al menos una prueba falla |
+| RQ-03 | Matriz de autorización | Pendiente | 16/16 |
+| RQ-03 | Acceso con rol incorrecto | Pendiente | HTTP 403 |
+| RQ-03 | Acceso sin token | Pendiente | HTTP 401 |
+
+Los resultados provisionales deberán actualizarse
+después de integrar y medir el sistema completo.
+
+### Procedimientos de medición
+
+- [RQ-01: Modificabilidad](docs/mediciones/rq-01/README.md).
+- [Resultados provisionales RQ-01](docs/mediciones/rq-01/resultados/resumen.md).
+- [RQ-02: Testabilidad](docs/mediciones/rq-02/README.md).
+- RQ-03: pendiente de SCRUM-27.
+
+## Despliegue del sistema
+
+- Backend: Kubernetes local mediante kind.
+- [Documentación de Kubernetes](k8s/README.md).
+- URL pública del cliente Angular: pendiente de SCRUM-29.
+- Análisis de calidad: SonarCloud y GitHub Actions.
+
+La validación definitiva del despliegue y la
+instalación integrada permanece pendiente.
+
 
 
 ## Equipo
