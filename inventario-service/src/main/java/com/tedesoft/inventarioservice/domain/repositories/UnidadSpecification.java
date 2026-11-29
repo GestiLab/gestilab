@@ -17,20 +17,21 @@ public final class UnidadSpecification {
     }
 
     /**
+     * @param estados        estados que se aceptan; {@code null} si no se filtra por estado
      * @param tiposPorNombre ids de los tipos cuyo nombre coincide con la búsqueda; {@code null} si no
      *                       se buscó por nombre. Una lista vacía significa que ningún tipo coincide.
      */
-    public static Specification<Unidad> filtrar(Long tipoId, EstadoUnidad estado,
+    public static Specification<Unidad> filtrar(Long tipoId, Collection<EstadoUnidad> estados,
                                                 Collection<Long> tiposPorNombre) {
-        return porTipo(tipoId).and(porEstado(estado)).and(entreTipos(tiposPorNombre));
+        return porTipo(tipoId).and(entreEstados(estados)).and(entreTipos(tiposPorNombre));
     }
 
     static Specification<Unidad> porTipo(Long tipoId) {
         return (unidad, consulta, cb) -> tipoId == null ? null : cb.equal(unidad.get("tipo").get("id"), tipoId);
     }
 
-    static Specification<Unidad> porEstado(EstadoUnidad estado) {
-        return (unidad, consulta, cb) -> estado == null ? null : cb.equal(unidad.get("estado"), estado);
+    static Specification<Unidad> entreEstados(Collection<EstadoUnidad> estados) {
+        return (unidad, consulta, cb) -> estados == null ? null : unidad.get("estado").in(estados);
     }
 
     /** Sin búsqueda no restringe; con búsqueda sin coincidencias no devuelve nada (un IN vacío no es SQL válido). */

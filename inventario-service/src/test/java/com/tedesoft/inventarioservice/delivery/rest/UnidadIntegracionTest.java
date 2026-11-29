@@ -108,7 +108,7 @@ class UnidadIntegracionTest {
         mockMvc.perform(post(RUTA)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new UnidadRequestDto("MUL-014", "PRESTADA", "otra", multimetro.getId()))))
+                                new UnidadRequestDto("MUL-014", "EN_REVISION", "otra", multimetro.getId()))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.mensaje", containsString("MUL-014")));
@@ -160,7 +160,7 @@ class UnidadIntegracionTest {
         mockMvc.perform(put(URI.create(location))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new UnidadRequestDto("MUL-014", "PRESTADA", null, multimetro.getId()))))
+                                new UnidadRequestDto("MUL-014", "EN_REVISION", null, multimetro.getId()))))
                 .andExpect(status().isConflict());
 
         mockMvc.perform(get(URI.create(location)))
