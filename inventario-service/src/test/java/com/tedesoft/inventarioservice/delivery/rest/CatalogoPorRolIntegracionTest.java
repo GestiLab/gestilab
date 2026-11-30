@@ -246,6 +246,23 @@ class CatalogoPorRolIntegracionTest {
         assertThat(guardada.getObservaciones()).isEqualTo(OBSERVACION);
     }
 
+    @Test
+    @DisplayName("editar una unidad que YA está PRESTADA mandando PRESTADA cambia los datos y conserva el estado")
+    void editarDatosDeUnaUnidadPrestada() throws Exception {
+        Long id = porEstado.get(EstadoUnidad.PRESTADA).getId();
+
+        mockMvc.perform(con(TokensDePrueba.auxiliar(), put(RUTA + "/" + id))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("MUL-1", "PRESTADA")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PRESTADA"))
+                .andExpect(jsonPath("$.observaciones").value("otra"));
+
+        Unidad guardada = unidadRepository.findById(id).orElseThrow();
+        assertThat(guardada.getEstado()).isEqualTo(EstadoUnidad.PRESTADA);
+        assertThat(guardada.getObservaciones()).isEqualTo("otra");
+    }
+
     private String json(String numero, String estado) throws Exception {
         return objectMapper.writeValueAsString(new UnidadRequestDto(numero, estado, "otra", tipo.getId()));
     }
