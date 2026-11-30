@@ -41,3 +41,8 @@ src/app/
   services/     estado compartido con señales y llamadas a la API
 ```
 Las pruebas (`*.spec.ts`) van junto al archivo que prueban.
+
+Para probar el cliente con ambos servicios en desarrollo, iniciar cada servicio con
+`GESTILAB_CORS_ORIGINS=http://localhost:4200`. La variable acepta orígenes
+exactos separados por comas. Si queda vacía, las API no admiten solicitudes de
+otros orígenes. Los endpoints conservan sus requisitos de autenticación y rol.
