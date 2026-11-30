@@ -35,8 +35,14 @@ Para apuntar a otro servidor, cambia `apiUrl` en esos archivos; no hay que tocar
 
 ```
 src/app/
+  auth/         inicio de sesión con Keycloak: servicio de sesión, interceptor y guardas
   components/   una carpeta por pantalla (plantilla y estilos dentro del .ts)
   models/       forma de los datos del contrato
   services/     estado compartido con señales y llamadas a la API
 ```
 Las pruebas (`*.spec.ts`) van junto al archivo que prueban.
+
+Para probar el cliente con ambos servicios en desarrollo, iniciar cada servicio con
+`GESTILAB_CORS_ORIGINS=http://localhost:4200`. La variable acepta orígenes
+exactos separados por comas. Si queda vacía, las API no admiten solicitudes de
+otros orígenes. Los endpoints conservan sus requisitos de autenticación y rol.
