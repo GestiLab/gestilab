@@ -30,11 +30,6 @@ public enum EstadoUnidad {
         return this != PRESTADA;
     }
 
-    /** Indica si el texto es un estado que se puede fijar al crear o editar una unidad. */
-    public static boolean esAsignable(String texto) {
-        return buscar(texto).filter(EstadoUnidad::seAsignaManualmente).isPresent();
-    }
-
     /** Lista legible de los estados que se pueden fijar al crear o editar, para mensajes de error. */
     public static String asignablesComoTexto() {
         return Arrays.stream(values())

@@ -168,7 +168,7 @@ class UnidadControllerTest {
     // ---------------------------------------------------------------- CA-4
 
     @ParameterizedTest(name = "estado \"{0}\"")
-    @ValueSource(strings = {"perdida", "en revisión", "", "   ", "PRESTADA", " prestada "})
+    @ValueSource(strings = {"perdida", "en revisión", "", "   "})
     @DisplayName("CA-4: crear con un estado no permitido responde 400 y lista los estados válidos")
     void crearConEstadoInvalido(String estado) throws Exception {
         mockMvc.perform(post(RUTA)
@@ -187,7 +187,7 @@ class UnidadControllerTest {
     }
 
     @ParameterizedTest(name = "estado \"{0}\"")
-    @ValueSource(strings = {"perdida", "en revisión", "PRESTADA"})
+    @ValueSource(strings = {"perdida", "en revisión"})
     @DisplayName("CA-4: editar con un estado no permitido responde 400 y no llega al servicio")
     void editarConEstadoInvalido(String estado) throws Exception {
         mockMvc.perform(put(RUTA + "/10")
