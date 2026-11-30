@@ -4,6 +4,7 @@ import com.tedesoft.inventarioservice.domain.entities.EstadoUnidad;
 import com.tedesoft.inventarioservice.domain.entities.EstadoVisible;
 import com.tedesoft.inventarioservice.domain.entities.TipoEquipo;
 import com.tedesoft.inventarioservice.domain.entities.Unidad;
+import com.tedesoft.inventarioservice.domain.exception.EstadoNoAsignableException;
 import com.tedesoft.inventarioservice.domain.exception.ParametroInvalidoException;
 import com.tedesoft.inventarioservice.domain.exception.RecursoNoEncontradoException;
 import com.tedesoft.inventarioservice.domain.exception.ReglaNegocioException;
@@ -116,6 +117,7 @@ public class UnidadService {
     }
 
     public Unidad crear(Long tipoEquipoId, String numeroInventario, EstadoUnidad estado, String observaciones) {
+        exigirEstadoAsignable(estado, null);
         // Primero el tipo (404 si no existe): así se aborta antes de tocar nada más.
         TipoEquipo tipo = buscarTipo(tipoEquipoId);
         // El dominio valida y normaliza (strip) el número antes de buscar duplicados.
@@ -134,6 +136,7 @@ public class UnidadService {
     public Unidad actualizar(Long id, Long tipoEquipoId, String numeroInventario, EstadoUnidad estado,
                              String observaciones) {
         Unidad unidad = buscar(id);
+        exigirEstadoAsignable(estado, unidad.getEstado());
         TipoEquipo tipo = buscarTipo(tipoEquipoId);
         // Se consulta antes de modificar la entidad gestionada para no forzar un flush con datos a medias.
         if (numeroInventario != null && !numeroInventario.isBlank()
@@ -142,6 +145,20 @@ public class UnidadService {
         }
         unidad.actualizar(tipo, numeroInventario, estado, observaciones);
         return unidad;
+    }
+
+    /**
+     * PRESTADA solo la fija el evento de entrega (D-02, SCRUM-40): crear o editar hacia PRESTADA es un 400. Mandarla
+     * en una unidad que YA está prestada no cambia el estado, y se permite: el PUT lleva el cuerpo completo, y sin
+     * esto no se podría corregir una observación sin sacar la unidad de PRESTADA mientras el préstamo sigue abierto.
+     *
+     * @param actual estado actual de la unidad, o {@code null} si se está creando
+     */
+    private static void exigirEstadoAsignable(EstadoUnidad pedido, EstadoUnidad actual) {
+        if (!pedido.seAsignaManualmente() && pedido != actual) {
+            throw new EstadoNoAsignableException(
+                    "Estado no permitido. Valores válidos: " + EstadoUnidad.asignablesComoTexto());
+        }
     }
 
     private ReglaNegocioException numeroDuplicado(String numeroInventario) {
