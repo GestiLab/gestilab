@@ -32,6 +32,18 @@ El servicio valida el token firmado por Keycloak y lee el rol de `realm_access.r
 | `GET` tipos de equipo y unidades (lista y por id) | sí | sí |
 | `POST` y `PUT` de tipos de equipo y de unidades | no (`403`) | sí |
 
+**Qué ve cada rol en el catálogo** (`GET /unidades`, SCRUM-40):
+
+| | `usuario` | `auxiliar` |
+|---|---|---|
+| `observaciones` | no vienen | sí |
+| Unidad en revisión o fuera de servicio | `NO_DISPONIBLE` | estado exacto |
+| Filtro `estado` | `DISPONIBLE`, `PRESTADA` o `NO_DISPONIBLE`; otro responde `400` | los cuatro estados exactos |
+
+`GET /unidades/{id}` no cambia según el rol: `prestamos-service` la llama con el token del usuario y necesita el estado exacto y las reglas del tipo.
+
+`PRESTADA` solo la fija el evento. `POST` y `PUT` de una unidad con ese estado responden `400` con la lista de estados permitidos y no cambian nada.
+
 | Variable | Qué es | Por defecto |
 |---|---|---|
 | `KEYCLOAK_ISSUER_URI` | El `iss` que debe traer el token. | `http://localhost:8180/realms/gestilab` |

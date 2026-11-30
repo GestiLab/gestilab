@@ -100,6 +100,13 @@ describe('Catalogo (pantalla)', () => {
     expect(html().textContent).not.toContain('EN_REVISION');
   });
 
+  it('presenta la proyección NO_DISPONIBLE con una etiqueta legible', async () => {
+    const noDisponible: Unidad = { ...unidades(1)[0], estado: 'NO_DISPONIBLE' };
+    await abrirPantalla({ number: 0, totalElements: 1, content: [noDisponible] });
+
+    expect(filas()[0].lastElementChild?.textContent?.trim()).toBe('No disponible');
+  });
+
   it('CA-2: "siguiente" pide la página siguiente y el indicador dice página 2 de 6', async () => {
     await abrirPantalla();
     expect(html().textContent).toContain('Página 1 de 6');

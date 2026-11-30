@@ -18,7 +18,7 @@ class UnidadSpecificationTest {
     @DisplayName("combinar filtros ausentes o presentes produce una especificación válida")
     void combinaFiltros() {
         assertThat(UnidadSpecification.filtrar(null, null, null)).isNotNull();
-        assertThat(UnidadSpecification.filtrar(1L, EstadoUnidad.DISPONIBLE, List.of(1L, 2L))).isNotNull();
+        assertThat(UnidadSpecification.filtrar(1L, List.of(EstadoUnidad.DISPONIBLE), List.of(1L, 2L))).isNotNull();
         assertThat(UnidadSpecification.filtrar(null, null, List.of())).isNotNull();
     }
 }
