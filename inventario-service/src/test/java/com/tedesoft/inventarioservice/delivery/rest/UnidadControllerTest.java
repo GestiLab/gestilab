@@ -27,6 +27,7 @@ import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -167,7 +168,7 @@ class UnidadControllerTest {
     // ---------------------------------------------------------------- CA-4
 
     @ParameterizedTest(name = "estado \"{0}\"")
-    @ValueSource(strings = {"perdida", "en revisión", "", "   "})
+    @ValueSource(strings = {"perdida", "en revisión", "", "   ", "PRESTADA", " prestada "})
     @DisplayName("CA-4: crear con un estado no permitido responde 400 y lista los estados válidos")
     void crearConEstadoInvalido(String estado) throws Exception {
         mockMvc.perform(post(RUTA)
@@ -178,7 +179,7 @@ class UnidadControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.errores.estado", containsString("DISPONIBLE")))
-                .andExpect(jsonPath("$.errores.estado", containsString("PRESTADA")))
+                .andExpect(jsonPath("$.errores.estado", not(containsString("PRESTADA"))))
                 .andExpect(jsonPath("$.errores.estado", containsString("EN_REVISION")))
                 .andExpect(jsonPath("$.errores.estado", containsString("FUERA_DE_SERVICIO")));
 
@@ -186,7 +187,7 @@ class UnidadControllerTest {
     }
 
     @ParameterizedTest(name = "estado \"{0}\"")
-    @ValueSource(strings = {"perdida", "en revisión"})
+    @ValueSource(strings = {"perdida", "en revisión", "PRESTADA"})
     @DisplayName("CA-4: editar con un estado no permitido responde 400 y no llega al servicio")
     void editarConEstadoInvalido(String estado) throws Exception {
         mockMvc.perform(put(RUTA + "/10")
