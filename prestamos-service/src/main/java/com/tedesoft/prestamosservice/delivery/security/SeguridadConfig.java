@@ -66,6 +66,10 @@ public class SeguridadConfig {
                         // Retrasos (RF-08): solo el auxiliar. Va antes de GET /{id}: la primera regla que coincide gana.
                         .requestMatchers(antMatcher(HttpMethod.GET, prestamos + "/retrasos"))
                         .hasRole(Roles.AUXILIAR)
+                        // Autorizar solicitudes pendientes: solo el auxiliar.
+                        // Un usuario con token válido recibe 403 y sin token válido recibe 401.
+                        .requestMatchers(antMatcher(HttpMethod.PATCH, prestamos + "/*/autorizar"))
+                        .hasRole(Roles.AUXILIAR)
                         // Entregar, recibir y ver las fotos de la unidad: solo el auxiliar
                         .requestMatchers(
                                 antMatcher(HttpMethod.PATCH, prestamos + "/*/entregar"),
@@ -76,8 +80,8 @@ public class SeguridadConfig {
                         // Solicitar una unidad: solo el usuario (la matriz del enunciado la niega al auxiliar)
                         .requestMatchers(antMatcher(HttpMethod.POST, prestamos))
                         .hasRole(Roles.USUARIO)
-                        // Listar y consultar un préstamo: los dos roles. Que el usuario solo vea lo suyo necesita el
-                        // préstamo y vive en el controlador (GET /{id}); el listado por persona es de SCRUM-24.
+                        // Listar y consultar un préstamo: los dos roles. Que el usuario solo vea lo suyo depende del sub
+                        // y del préstamo, y lo decide el controlador (GET /{id} y el listado por persona, SCRUM-24).
                         .requestMatchers(
                                 antMatcher(HttpMethod.GET, prestamos),
                                 antMatcher(HttpMethod.GET, prestamos + "/*"))
