@@ -3,6 +3,7 @@ package com.tedesoft.inventarioservice.delivery.exception;
 import com.tedesoft.inventarioservice.delivery.security.RegistroAccesoRechazado;
 import com.tedesoft.inventarioservice.delivery.security.RespuestaErrorSeguridad;
 import com.tedesoft.inventarioservice.domain.exception.RecursoNoEncontradoException;
+import com.tedesoft.inventarioservice.domain.exception.EstadoNoAsignableException;
 import com.tedesoft.inventarioservice.domain.exception.ParametroInvalidoException;
 import com.tedesoft.inventarioservice.domain.exception.ReglaNegocioException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,6 +45,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> parametroInvalido(ParametroInvalidoException ex) {
         Map<String, String> errores = Map.of(ex.getCampo(), ex.getMessage());
         return construir(HttpStatus.BAD_REQUEST, "Parámetros de consulta inválidos", errores);
+    }
+
+    @ExceptionHandler(EstadoNoAsignableException.class)
+    public ResponseEntity<ApiErrorResponse> estadoNoAsignable(EstadoNoAsignableException ex) {
+        // Mismo cuerpo que la validación del cuerpo de la petición: el cliente no distingue de dónde sale el 400
+        return construir(HttpStatus.BAD_REQUEST, "Datos de entrada inválidos", Map.of("estado", ex.getMessage()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

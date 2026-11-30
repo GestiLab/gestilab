@@ -42,7 +42,7 @@ El servicio valida el token firmado por Keycloak y lee el rol de `realm_access.r
 
 `GET /unidades/{id}` no cambia según el rol: `prestamos-service` la llama con el token del usuario y necesita el estado exacto y las reglas del tipo.
 
-`PRESTADA` solo la fija el evento. `POST` y `PUT` de una unidad con ese estado responden `400` con la lista de estados permitidos y no cambian nada.
+`PRESTADA` solo la fija el evento. `POST`, y `PUT` hacia `PRESTADA` desde otro estado, responden `400` con la lista de estados permitidos y no cambian nada. Un `PUT` sobre una unidad que **ya está** `PRESTADA` puede mandar `PRESTADA` para corregir sus otros datos (número, observaciones, tipo): el estado no cambia.
 
 | Variable | Qué es | Por defecto |
 |---|---|---|
