@@ -96,6 +96,7 @@ public class PruebaHumo {
                 .stream().map(PruebaHumo::objeto)
                 .filter(t -> Boolean.TRUE.equals(t.get("requiereAutorizacion")))
                 .findFirst().orElseThrow(() -> new Fallo("No hay tipos que exijan autorización"));
+        long tipoId = numero(tipo, "id");
         long duracion = numero(tipo, "duracionMaximaDias");
         comprobar(duracion > 0, "Duración del tipo inválida");
         // ID dinámico: no depender de los números de la siembra ni modificar unidades ajenas.
@@ -103,7 +104,7 @@ public class PruebaHumo {
         String cuerpoUnidad = """
                 {"tipoEquipoId":%d,"numeroInventario":"%s","estado":"DISPONIBLE",
                  "observaciones":"Unidad de prueba de humo"}
-                """.formatted(numero(tipo, "id"), numeroInventario);
+                """.formatted(tipoId, numeroInventario);
         Map<String, Object> unidad = objeto(json("POST", INVENTARIO + "/unidades", auxiliar,
                 bytes(cuerpoUnidad), "application/json", 201));
         long unidadId = numero(unidad, "id");
@@ -133,14 +134,14 @@ public class PruebaHumo {
         paso("7. Entregar con fotografía y verificar el evento de RabbitMQ");
         estado(enviarFoto(ruta + "/entregar", auxiliar, imagen), "ENTREGADO");
         // Se mide desde la respuesta HTTP de entrega, hasta observar PRESTADA en inventario.
-        double tiempoEntrega = esperarEstado(unidadId, "PRESTADA", usuario, 5);
+        double tiempoEntrega = esperarEstado(tipoId, unidadId, "PRESTADA", usuario, 5);
         ok(String.format(java.util.Locale.ROOT, "Inventario PRESTADA: %.3f s", tiempoEntrega));
         verificarFoto(ruta + "/foto-entrega", auxiliar, imagen);
         ok("Fotografía de entrega recuperada byte a byte");
 
         paso("8. Recibir unidad y verificar devolución");
         estado(enviarFoto(ruta + "/recibir", auxiliar, imagen), "DEVUELTO");
-        double tiempoDevolucion = esperarEstado(unidadId, "DISPONIBLE", usuario, 10);
+        double tiempoDevolucion = esperarEstado(tipoId, unidadId, "DISPONIBLE", usuario, 10);
         ok(String.format(java.util.Locale.ROOT, "Inventario DISPONIBLE: %.3f s", tiempoDevolucion));
         verificarFoto(ruta + "/foto-devolucion", auxiliar, imagen);
         ok("Fotografía de devolución recuperada byte a byte");
@@ -224,28 +225,45 @@ public class PruebaHumo {
         comprobar(Arrays.equals(original, recuperada), "La fotografía recuperada no coincide con la original");
     }
 
-    private static double esperarEstado(long id, String esperado, String token, int segundos)
+    private static double esperarEstado(long tipoId, long id, String esperado, String token, int segundos)
             throws IOException, InterruptedException {
         long inicio = System.nanoTime();
         long limite = inicio + Duration.ofSeconds(segundos).toNanos();
         while (System.nanoTime() < limite) {
             long restante = limite - System.nanoTime();
             if (restante <= 0) break;
-            Map<String, Object> unidad;
+            String estado;
             try {
-                unidad = objeto(interpretar(solicitar("GET", INVENTARIO + "/unidades/" + id, token,
-                        null, null, 200, "application/json", Duration.ofNanos(restante))));
+                estado = estadoEnCatalogo(tipoId, id, token, limite);
             } catch (java.net.http.HttpTimeoutException e) {
                 break;
             }
             long transcurrido = System.nanoTime() - inicio;
-            if (esperado.equals(unidad.get("estado")) && transcurrido < Duration.ofSeconds(segundos).toNanos()) {
+            if (esperado.equals(estado) && transcurrido < Duration.ofSeconds(segundos).toNanos()) {
                 return transcurrido / 1_000_000_000.0;
             }
             long pausa = Math.min(200, Math.max(0, (limite - System.nanoTime()) / 1_000_000));
             if (pausa > 0) Thread.sleep(pausa);
         }
-        throw new Fallo("Inventario no mostró " + esperado + " en menos de " + segundos + " s");
+        throw new Fallo("El catálogo de inventario no mostró " + esperado + " en menos de " + segundos + " s");
+    }
+
+    private static String estadoEnCatalogo(long tipoId, long id, String token, long limite)
+            throws IOException, InterruptedException {
+        int pagina = 0;
+        while (true) {
+            long restante = limite - System.nanoTime();
+            if (restante <= 0) return null;
+
+            String url = INVENTARIO + "/unidades?tipoId=" + tipoId + "&page=" + pagina + "&size=20";
+            Map<String, Object> respuesta = objeto(interpretar(solicitar("GET", url, token, null, null,
+                    200, "application/json", Duration.ofNanos(restante))));
+            for (Object registro : lista(respuesta.get("content"))) {
+                Map<String, Object> unidad = objeto(registro);
+                if (numero(unidad, "id") == id) return cadena(unidad, "estado");
+            }
+            if (++pagina >= numero(respuesta, "totalPages")) return null;
+        }
     }
 
     // -------------------- Utilidades de validación --------------------
