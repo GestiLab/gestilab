@@ -51,7 +51,8 @@ public class SeguridadConfig {
 
     @Bean
     public UrlBasedCorsConfigurationSource corsConfigurationSource(
-            @Value("${GESTILAB_CORS_ORIGINS:}") String origenes) {
+            @Value("${GESTILAB_CORS_ORIGINS:}") String origenes,
+            @Value("${api.version}") String versionApi) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(Arrays.stream(origenes.split(","))
                 .map(String::strip)
@@ -60,7 +61,7 @@ public class SeguridadConfig {
         cors.setAllowedMethods(List.of("GET", "POST", "PATCH"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
         UrlBasedCorsConfigurationSource origen = new UrlBasedCorsConfigurationSource();
-        origen.registerCorsConfiguration(BASE + "/**", cors);
+        origen.registerCorsConfiguration("/api/" + versionApi + "/prestamos-service/**", cors);
         return origen;
     }
 
