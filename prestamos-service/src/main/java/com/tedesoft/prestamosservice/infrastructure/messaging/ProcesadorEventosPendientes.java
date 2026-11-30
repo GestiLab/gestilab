@@ -23,7 +23,7 @@ public class ProcesadorEventosPendientes {
     private final UnidadCambioDeEstadoPublisher publisher;
 
     @Scheduled(fixedDelayString =
-            "${gestilab.rabbitmq.unidad.reintento-ms:5000}")
+            "${gestilab.rabbitmq.unidad.reintento-ms:1000}")
     public void procesarPendientes() {
 
         List<EventoUnidadPendiente> pendientes =
