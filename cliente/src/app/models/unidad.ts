@@ -1,7 +1,7 @@
 // Forma de los datos TAL COMO LOS USA EL CLIENTE. Sigue el contrato
 // acordado de GET /unidades/{id} (docs/contrato/openapi.yaml).
 
-export type EstadoUnidad = 'DISPONIBLE' | 'PRESTADA' | 'EN_REVISION' | 'FUERA_DE_SERVICIO';
+export type EstadoUnidad = 'DISPONIBLE' | 'PRESTADA' | 'EN_REVISION' | 'FUERA_DE_SERVICIO' | 'NO_DISPONIBLE';
 
 export interface TipoEquipo {
   id: number;
@@ -30,4 +30,5 @@ export const ETIQUETA_ESTADO: Record<EstadoUnidad, string> = {
   PRESTADA: 'Prestada',
   EN_REVISION: 'En revisión',
   FUERA_DE_SERVICIO: 'Fuera de servicio',
+  NO_DISPONIBLE: 'No disponible',
 };
