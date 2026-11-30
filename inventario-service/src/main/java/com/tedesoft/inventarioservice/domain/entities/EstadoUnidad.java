@@ -22,6 +22,27 @@ public enum EstadoUnidad {
         return this == DISPONIBLE;
     }
 
+    /**
+     * Indica si el estado se puede fijar al crear o editar una unidad. PRESTADA no: solo la fija el evento de
+     * entrega (D-02, SCRUM-40).
+     */
+    public boolean seAsignaManualmente() {
+        return this != PRESTADA;
+    }
+
+    /** Indica si el texto es un estado que se puede fijar al crear o editar una unidad. */
+    public static boolean esAsignable(String texto) {
+        return buscar(texto).filter(EstadoUnidad::seAsignaManualmente).isPresent();
+    }
+
+    /** Lista legible de los estados que se pueden fijar al crear o editar, para mensajes de error. */
+    public static String asignablesComoTexto() {
+        return Arrays.stream(values())
+                .filter(EstadoUnidad::seAsignaManualmente)
+                .map(Enum::name)
+                .collect(Collectors.joining(", "));
+    }
+
     /** Indica si el texto corresponde a un estado permitido (sin distinguir mayúsculas ni espacios laterales). */
     public static boolean esValido(String texto) {
         return buscar(texto).isPresent();

@@ -10,7 +10,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * El texto debe ser un estado de unidad permitido. Un valor nulo se considera válido: de la
+ * El texto debe ser un estado que se pueda fijar al crear o editar (todos menos PRESTADA). Un valor nulo se considera válido: de la
  * obligatoriedad se encarga {@code @NotNull}. El mensaje de error lista los estados permitidos.
  */
 @Documented

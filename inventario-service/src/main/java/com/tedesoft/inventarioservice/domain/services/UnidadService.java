@@ -1,6 +1,7 @@
 package com.tedesoft.inventarioservice.domain.services;
 
 import com.tedesoft.inventarioservice.domain.entities.EstadoUnidad;
+import com.tedesoft.inventarioservice.domain.entities.EstadoVisible;
 import com.tedesoft.inventarioservice.domain.entities.TipoEquipo;
 import com.tedesoft.inventarioservice.domain.entities.Unidad;
 import com.tedesoft.inventarioservice.domain.exception.ParametroInvalidoException;
@@ -40,8 +41,41 @@ public class UnidadService {
         this.tipoEquipoRepository = tipoEquipoRepository;
     }
 
+    /** Catálogo del auxiliar: filtra por el estado exacto. */
     @Transactional(readOnly = true)
     public Page<Unidad> listar(Long tipoId, String estado, String nombre, int page, int size) {
+        validarPaginacion(page, size);
+        List<EstadoUnidad> estados = null;
+        if (estado != null && !estado.isBlank()) {
+            if (!EstadoUnidad.esValido(estado)) {
+                throw estadoNoPermitido(EstadoUnidad.permitidosComoTexto());
+            }
+            estados = List.of(EstadoUnidad.desdeTexto(estado));
+        }
+        return buscarPagina(tipoId, estados, nombre, page, size);
+    }
+
+    /**
+     * Catálogo del usuario (SCRUM-40): filtra por el estado que él ve. Un estado interno (EN_REVISION,
+     * FUERA_DE_SERVICIO) se rechaza como desconocido: si se aceptara, el filtro revelaría lo que la respuesta oculta.
+     */
+    @Transactional(readOnly = true)
+    public Page<Unidad> listarParaUsuario(Long tipoId, String estado, String nombre, int page, int size) {
+        validarPaginacion(page, size);
+        List<EstadoUnidad> estados = null;
+        if (estado != null && !estado.isBlank()) {
+            estados = EstadoVisible.buscar(estado)
+                    .orElseThrow(() -> estadoNoPermitido(EstadoVisible.permitidosComoTexto()))
+                    .estadosReales();
+        }
+        return buscarPagina(tipoId, estados, nombre, page, size);
+    }
+
+    private static ParametroInvalidoException estadoNoPermitido(String permitidos) {
+        return new ParametroInvalidoException("estado", "Estado no permitido. Valores válidos: " + permitidos);
+    }
+
+    private static void validarPaginacion(int page, int size) {
         if (page < 0) {
             throw new ParametroInvalidoException("page", "La página no puede ser negativa");
         }
@@ -52,19 +86,12 @@ public class UnidadService {
             throw new ParametroInvalidoException("size",
                     "El tamaño de página no puede superar " + TAMANO_MAXIMO_PAGINA);
         }
+    }
 
-        EstadoUnidad estadoFiltro = null;
-        if (estado != null && !estado.isBlank()) {
-            if (!EstadoUnidad.esValido(estado)) {
-                throw new ParametroInvalidoException("estado",
-                        "Estado no permitido. Valores válidos: " + EstadoUnidad.permitidosComoTexto());
-            }
-            estadoFiltro = EstadoUnidad.desdeTexto(estado);
-        }
-
+    private Page<Unidad> buscarPagina(Long tipoId, List<EstadoUnidad> estados, String nombre, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
         Specification<Unidad> filtro =
-                UnidadSpecification.filtrar(tipoId, estadoFiltro, tiposCuyoNombreContiene(nombre));
+                UnidadSpecification.filtrar(tipoId, estados, tiposCuyoNombreContiene(nombre));
         // Spring Data pasa el desplazamiento (page * size) a la consulta como int: si no cabe, fallaba con 500.
         // Una página tan lejana está fuera de rango igual que la 50 (CA-6): vacía y con el total real.
         if (pageable.getOffset() > Integer.MAX_VALUE) {
