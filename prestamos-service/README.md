@@ -228,7 +228,7 @@ Cada `401` y `403` deja una línea en el registro `gestilab.seguridad` con fecha
 { "unidadId": 14, "nuevoEstado": "PRESTADA", "fecha": "2026-11-20T10:00:00-05:00" }
 ```
 
-**Cómo se publica (buzón de eventos).** Al entregar o recibir, el cambio de estado y el evento se guardan **en la misma transacción** (tabla `evento_unidad_pendiente`). Un proceso interno revisa el buzón cada `gestilab.rabbitmq.unidad.reintento-ms` (5000 ms), publica en orden y espera la confirmación de RabbitMQ antes de marcar el evento como publicado. Así la entrega **no falla ni se pierde el evento si RabbitMQ está caído**: el evento sale cuando el broker vuelve. La entrega es *al menos una vez*: quien consume debe tolerar un evento repetido (SCRUM-21, CA-4).
+**Cómo se publica (buzón de eventos).** Al entregar o recibir, el cambio de estado y el evento se guardan **en la misma transacción** (tabla `evento_unidad_pendiente`). Un proceso interno revisa el buzón cada `gestilab.rabbitmq.unidad.reintento-ms` (1000 ms por defecto, configurable con `RABBITMQ_UNIDAD_REINTENTO_MS`), publica en orden y espera la confirmación de RabbitMQ antes de marcar el evento como publicado. Así la entrega **no falla ni se pierde el evento si RabbitMQ está caído**: el evento sale cuando el broker vuelve. La entrega es *al menos una vez*: quien consume debe tolerar un evento repetido (SCRUM-21, CA-4).
 
 **Para quien consume (inventario).** Declara tu propia cola y enlázala al exchange con la routing key de arriba. Mientras no exista una cola enlazada, RabbitMQ devuelve el mensaje (`mandatory`), el evento queda pendiente y se reintenta sin perder el orden: no se descarta nada. Con `gestilab.eventos.procesador.habilitado=false` el proceso no corre (así lo hacen las pruebas con H2).
 

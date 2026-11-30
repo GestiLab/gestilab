@@ -5,6 +5,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.config.Customizer;
@@ -20,8 +21,12 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher;
 
@@ -45,6 +50,22 @@ import static org.springframework.security.web.util.matcher.AntPathRequestMatche
 public class SeguridadConfig {
 
     @Bean
+    public UrlBasedCorsConfigurationSource corsConfigurationSource(
+            @Value("${GESTILAB_CORS_ORIGINS:}") String origenes,
+            @Value("${api.version}") String versionApi) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(Arrays.stream(origenes.split(","))
+                .map(String::strip)
+                .filter(valor -> !valor.isEmpty() && !valor.contains("*"))
+                .toList());
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH"));
+        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        UrlBasedCorsConfigurationSource origen = new UrlBasedCorsConfigurationSource();
+        origen.registerCorsConfiguration("/api/" + versionApi + "/prestamos-service/**", cors);
+        return origen;
+    }
+
+    @Bean
     public SecurityFilterChain cadenaDeSeguridad(HttpSecurity http,
                                                  PuntoEntradaAutenticacion puntoEntrada,
                                                  ManejadorAccesoDenegado accesoDenegado,
@@ -54,7 +75,6 @@ public class SeguridadConfig {
         http
                 // API con token en el encabezado y sin cookies de sesión: no hay nada que falsificar entre sitios
                 .csrf(AbstractHttpConfigurer::disable)
-                // CORS con los valores por defecto: sin reglas propias; SCRUM-29 las define sin reescribir la cadena
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(reglas -> reglas
