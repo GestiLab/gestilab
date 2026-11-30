@@ -3,6 +3,7 @@ package com.tedesoft.inventarioservice.domain.services;
 import com.tedesoft.inventarioservice.domain.entities.EstadoUnidad;
 import com.tedesoft.inventarioservice.domain.entities.TipoEquipo;
 import com.tedesoft.inventarioservice.domain.entities.Unidad;
+import com.tedesoft.inventarioservice.domain.exception.EstadoNoAsignableException;
 import com.tedesoft.inventarioservice.domain.exception.RecursoNoEncontradoException;
 import com.tedesoft.inventarioservice.domain.exception.ReglaNegocioException;
 import com.tedesoft.inventarioservice.domain.repositories.TipoEquipoRepository;
@@ -23,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Reglas del servicio aisladas con repositorios simulados: sin base de datos y sin reloj. */
@@ -150,7 +152,7 @@ class UnidadServiceTest {
         when(tipoEquipoRepository.findById(1L)).thenReturn(Optional.of(multimetro));
         when(unidadRepository.existsByNumeroInventarioIgnoreCaseAndIdNot("MUL-020", 10L)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.actualizar(10L, 1L, "MUL-020", EstadoUnidad.PRESTADA, null))
+        assertThatThrownBy(() -> service.actualizar(10L, 1L, "MUL-020", EstadoUnidad.EN_REVISION, null))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasMessageContaining("MUL-020");
 
@@ -179,5 +181,47 @@ class UnidadServiceTest {
         assertThatThrownBy(() -> service.actualizar(10L, 999L, "MUL-014", EstadoUnidad.DISPONIBLE, null))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasMessageContaining("999");
+    }
+
+    // ---------------------------------------------------------------- SCRUM-40, CA-7: PRESTADA solo por evento
+
+    @Test
+    @DisplayName("crear con PRESTADA lanza EstadoNoAsignableException con los estados que sí se pueden fijar y no guarda")
+    void crearConPrestada() {
+        assertThatThrownBy(() -> service.crear(1L, "MUL-014", EstadoUnidad.PRESTADA, null))
+                .isInstanceOf(EstadoNoAsignableException.class)
+                .hasMessage("Estado no permitido. Valores válidos: DISPONIBLE, EN_REVISION, FUERA_DE_SERVICIO");
+
+        verifyNoInteractions(tipoEquipoRepository);
+        verify(unidadRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("editar una unidad que NO está prestada hacia PRESTADA lanza EstadoNoAsignableException y no cambia nada")
+    void actualizarHaciaPrestada() {
+        TipoEquipo multimetro = tipo(1L, "Multímetro");
+        Unidad existente = unidad(10L, multimetro, "MUL-014", EstadoUnidad.DISPONIBLE);
+        when(unidadRepository.findById(10L)).thenReturn(Optional.of(existente));
+
+        assertThatThrownBy(() -> service.actualizar(10L, 1L, "MUL-014", EstadoUnidad.PRESTADA, "Nueva nota"))
+                .isInstanceOf(EstadoNoAsignableException.class);
+
+        assertThat(existente.getEstado()).isEqualTo(EstadoUnidad.DISPONIBLE);
+        assertThat(existente.getObservaciones()).isNull();
+    }
+
+    @Test
+    @DisplayName("editar una unidad que YA está prestada mandando PRESTADA cambia los datos y conserva el estado")
+    void actualizarUnidadYaPrestada() {
+        TipoEquipo multimetro = tipo(1L, "Multímetro");
+        Unidad prestada = unidad(10L, multimetro, "MUL-014", EstadoUnidad.PRESTADA);
+        when(unidadRepository.findById(10L)).thenReturn(Optional.of(prestada));
+        when(tipoEquipoRepository.findById(1L)).thenReturn(Optional.of(multimetro));
+        when(unidadRepository.existsByNumeroInventarioIgnoreCaseAndIdNot("MUL-014", 10L)).thenReturn(false);
+
+        Unidad editada = service.actualizar(10L, 1L, "MUL-014", EstadoUnidad.PRESTADA, "Pantalla rayada");
+
+        assertThat(editada.getEstado()).isEqualTo(EstadoUnidad.PRESTADA);
+        assertThat(editada.getObservaciones()).isEqualTo("Pantalla rayada");
     }
 }
