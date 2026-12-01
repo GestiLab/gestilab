@@ -1,0 +1,125 @@
+services:
+  postgres-inventario:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${INVENTARIO_DB_NAME:-inventario_db}
+      POSTGRES_USER: ${DB_USERNAME:-devdb}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-devdb}
+    ports:
+      - "${INVENTARIO_DB_PORT:-25433}:5432"
+    volumes:
+      - inventario_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  postgres-prestamos:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${PRESTAMOS_DB_NAME:-prestamos_db}
+      POSTGRES_USER: ${DB_USERNAME:-devdb}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-devdb}
+    ports:
+      - "${PRESTAMOS_DB_PORT:-25434}:5432"
+    volumes:
+      - prestamos_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.8
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+        - keycloak_data:/opt/keycloak/data
+        - ./keycloak/gestilab-realm.json:/opt/keycloak/data/import/gestilab-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q '200'; } 0<>/dev/tcp/localhost/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-gestilab}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-gestilab-prueba}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 5672 && wget -q --spider http://127.0.0.1:15672"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.05
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-gestilab}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-gestilab-prueba}
+    command:
+      - |
+        cat > /tmp/s3.json <<EOF
+        {"identities": [{"name": "prestamos-service",
+          "credentials": [{"accessKey": "$$AWS_ACCESS_KEY_ID", "secretKey": "$$AWS_SECRET_ACCESS_KEY"}],
+          "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
+        EOF
+        exec weed server -dir=/data -ip=seaweedfs -ip.bind=0.0.0.0 \
+          -master.volumeSizeLimitMB=64 -volume.max=0 \
+          -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    ports:
+      - "${S3_PORT:-8333}:8333"
+    volumes:
+      - seaweedfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9333/cluster/status && nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  seaweedfs-init:
+    image: chrislusf/seaweedfs:4.05
+    entrypoint: ["/bin/sh", "-c"]
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      FOTOS_S3_BUCKET: ${FOTOS_S3_BUCKET:-gestilab-fotos}
+    command:
+      - |
+        set -e
+        until echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888 >/dev/null 2>&1; do
+          echo "Esperando a SeaweedFS..."
+          sleep 3
+        done
+        if ! echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888 | grep -q "$$FOTOS_S3_BUCKET"; then
+          echo "s3.bucket.create -name $$FOTOS_S3_BUCKET" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888
+        fi
+        echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888 | grep "$$FOTOS_S3_BUCKET"
+    restart: "no"
+
+volumes:
+  inventario_pgdata:
+  prestamos_pgdata:
+  keycloak_data:
+  rabbitmq_data:
+  seaweedfs_data:
