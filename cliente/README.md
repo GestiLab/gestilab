@@ -42,7 +42,33 @@ src/app/
 ```
 Las pruebas (`*.spec.ts`) van junto al archivo que prueban.
 
-Para probar el cliente con ambos servicios en desarrollo, iniciar cada servicio con
-`GESTILAB_CORS_ORIGINS=http://localhost:4200`. La variable acepta orígenes
+Para probar el cliente con ambos servicios (en desarrollo o desde producción), iniciar cada servicio con
+`GESTILAB_CORS_ORIGINS=http://localhost:4200,https://gestilab-tedesoft3.pages.dev`. La variable acepta orígenes
 exactos separados por comas. Si queda vacía, las API no admiten solicitudes de
 otros orígenes. Los endpoints conservan sus requisitos de autenticación y rol.
+
+## Despliegue en la nube (Cloudflare Pages)
+
+- **URL pública:** https://gestilab-tedesoft3.pages.dev
+- **Alojamiento:** archivos estáticos en `dist/cliente/browser`, sin contenedor ni proxy.
+  Las rutas internas de Angular (`/catalogo`, `/retrasos`) devuelven `index.html`.
+
+### Publicación manual
+
+Dentro de `cliente/`:
+
+```bash
+npm ci
+npm run build
+npx wrangler login
+npx wrangler pages deploy dist/cliente/browser --project-name=gestilab-tedesoft3 --branch=main
+```
+
+### Despliegue automático (GitHub Actions)
+
+El workflow `.github/workflows/deploy-cliente.yml` publica en cada push a `main`.
+Requiere en el repositorio de GitHub:
+
+- **Secretos:** `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
+- **Variables (opcionales para backend externo):** `GESTILAB_INVENTARIO_API_URL`,
+  `GESTILAB_PRESTAMOS_API_URL` y `GESTILAB_KEYCLOAK_ISSUER`.
