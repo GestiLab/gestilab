@@ -30,7 +30,7 @@ public class UnidadEstadoService {
     }
 
     public ResultadoEventoEstado aplicarCambioDeEstado(Long unidadId, EstadoUnidad nuevoEstado, Instant fechaEvento) {
-        Optional<Unidad> encontrada = unidadRepository.findById(unidadId);
+        Optional<Unidad> encontrada = unidadRepository.buscarParaActualizar(unidadId);
         if (encontrada.isEmpty()) {
             log.warn("Evento descartado: la unidad {} no existe", unidadId);
             return ResultadoEventoEstado.UNIDAD_INEXISTENTE;
