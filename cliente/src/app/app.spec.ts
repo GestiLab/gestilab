@@ -73,6 +73,15 @@ describe('App', () => {
       expect(usuario.querySelector('nav')?.textContent).not.toContain('Retrasos');
     });
 
+    it('SCRUM-36 CA-7: el auxiliar ve la opción Atender préstamos y el usuario no', async () => {
+      const auxiliar = await arrancar(['auxiliar']);
+      expect(auxiliar.querySelector('nav')?.textContent).toContain('Atender préstamos');
+      fixture.destroy();
+
+      const usuario = await arrancar(['usuario']);
+      expect(usuario.querySelector('nav')?.textContent).not.toContain('Atender préstamos');
+    });
+
     it('CA-5: una persona sin rol conocido no ve ninguna opción', async () => {
       const compiled = await arrancar([]);
       expect(compiled.querySelector('nav')?.textContent).not.toContain('Catálogo');
@@ -142,6 +151,25 @@ describe('App', () => {
       await harness.navigateByUrl('/retrasos');
       expect(oauth.llamadas).toContain('initCodeFlow');
       expect(TestBed.inject(Router).url).not.toBe('/retrasos');
+    });
+
+    it.each([
+      { rol: 'auxiliar', destino: '/auxiliar' },
+      { rol: 'usuario', destino: '/' },
+    ])('SCRUM-36 CA-7: al abrir la vista del auxiliar, el rol $rol termina en $destino', async ({ rol, destino }) => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: [rol] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/auxiliar');
+      expect(TestBed.inject(Router).url).toBe(destino);
+    });
+
+    it('SCRUM-36 CA-7: sin sesión la vista del auxiliar lleva a iniciar sesión y no entra', async () => {
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/auxiliar');
+      expect(oauth.llamadas).toContain('initCodeFlow');
+      expect(TestBed.inject(Router).url).not.toBe('/auxiliar');
     });
 
     it('CA-7: la raíz es pública y no pide iniciar sesión', async () => {
