@@ -222,7 +222,8 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
    ```
    > El archivo `.env` está ignorado en `.gitignore` y **nunca** debe subirse al repositorio.
 
-2. Levanta el backend y su infraestructura:
+2. Levanta el backend y su infraestructura. En el primer arranque, Keycloak y RabbitMQ pueden
+   tardar mientras preparan el realm y los datos. Los puertos se publican en la interfaz local del host.
    ```bash
    docker compose up -d --build --wait
    ```

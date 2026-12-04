@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME:-devdb}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-devdb}
     ports:
-      - "${INVENTARIO_DB_PORT:-25433}:5432"
+      - "127.0.0.1:${INVENTARIO_DB_PORT:-25433}:5432"
     volumes:
       - inventario_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +23,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME:-devdb}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-devdb}
     ports:
-      - "${PRESTAMOS_DB_PORT:-25434}:5432"
+      - "127.0.0.1:${PRESTAMOS_DB_PORT:-25434}:5432"
     volumes:
       - prestamos_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -41,7 +41,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HEALTH_ENABLED: "true"
     ports:
-      - "${KEYCLOAK_PORT:-8180}:8080"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
     volumes:
         - keycloak_data:/opt/keycloak/data
         - ./keycloak/gestilab-realm.json:/opt/keycloak/data/import/gestilab-realm.json:ro
@@ -50,7 +50,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 15
-      start_period: 20s
+      start_period: 120s
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
@@ -58,8 +58,8 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-gestilab}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-gestilab-prueba}
     ports:
-      - "${RABBITMQ_PORT:-5672}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -67,7 +67,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
-      start_period: 15s
+      start_period: 120s
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.05
@@ -86,7 +86,7 @@ services:
           -master.volumeSizeLimitMB=64 -volume.max=0 \
           -s3 -s3.port=8333 -s3.config=/tmp/s3.json
     ports:
-      - "${S3_PORT:-8333}:8333"
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
     volumes:
       - seaweedfs_data:/data
     healthcheck:
