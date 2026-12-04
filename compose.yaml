@@ -50,7 +50,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 15
-      start_period: 120s
+      start_period: 240s
 
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
@@ -67,7 +67,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
-      start_period: 120s
+      start_period: 240s
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.05
