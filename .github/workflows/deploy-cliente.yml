@@ -18,6 +18,7 @@ permissions:
 jobs:
   deploy-cliente:
     name: Publicar en Cloudflare Pages
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -37,29 +38,13 @@ jobs:
 
       - name: Configurar entorno de produccion
         working-directory: cliente
-        shell: bash
         env:
-          INVENTARIO_URL: ${{ vars.GESTILAB_INVENTARIO_API_URL }}
-          PRESTAMOS_URL: ${{ vars.GESTILAB_PRESTAMOS_API_URL }}
-          KEYCLOAK_ISSUER: ${{ vars.GESTILAB_KEYCLOAK_ISSUER }}
+          GESTILAB_INVENTARIO_API_URL: ${{ vars.GESTILAB_INVENTARIO_API_URL }}
+          GESTILAB_PRESTAMOS_API_URL: ${{ vars.GESTILAB_PRESTAMOS_API_URL }}
+          GESTILAB_KEYCLOAK_ISSUER: ${{ vars.GESTILAB_KEYCLOAK_ISSUER }}
         run: |
-          if [ -n "$INVENTARIO_URL" ] && [ -n "$PRESTAMOS_URL" ] && [ -n "$KEYCLOAK_ISSUER" ]; then
-            cat > src/environments/environment.ts <<EOF
-          export const environment = {
-            apiUrl: '${INVENTARIO_URL}',
-            prestamosApiUrl: '${PRESTAMOS_URL}',
-            keycloak: {
-              issuer: '${KEYCLOAK_ISSUER}',
-              clientId: 'gestilab-web',
-              requireHttps: true,
-            },
-          };
-          EOF
-          fi
-          if grep -q "localhost" src/environments/environment.ts; then
-            echo "Error: environment.ts de produccion no puede contener localhost"
-            exit 1
-          fi
+          node --test scripts/configurar-entorno-produccion.test.mjs
+          node scripts/configurar-entorno-produccion.mjs
 
       - name: Probar y compilar cliente
         working-directory: cliente
