@@ -32,11 +32,17 @@
       "serviceAccountsEnabled": false,
       "rootUrl": "http://localhost:4200",
       "baseUrl": "/",
-      "redirectUris": ["http://localhost:4200/*"],
-      "webOrigins": ["http://localhost:4200"],
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "https://gestilab-tedesoft3.pages.dev/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "https://gestilab-tedesoft3.pages.dev"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:4200/*"
+        "post.logout.redirect.uris": "http://localhost:4200/*##https://gestilab-tedesoft3.pages.dev/*"
       }
     },
     {
