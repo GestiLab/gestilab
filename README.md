@@ -222,12 +222,15 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
    ```
    > El archivo `.env` está ignorado en `.gitignore` y **nunca** debe subirse al repositorio.
 
-2. Levanta toda la infraestructura:
+2. Levanta el backend y su infraestructura:
    ```bash
-   docker compose up -d --wait
+   docker compose up -d --build --wait
    ```
 
-3. Verifica que Keycloak importó el realm y entrega tokens:
+3. Comprueba la salud e inicia sesión desde el cliente local (`npm start` en `cliente/`):
+   - Inventario: `http://localhost:8081/salud`.
+   - Préstamos: `http://localhost:8091/salud`.
+   - Tokens de prueba de Keycloak:
    ```bash
    python3 keycloak/verificar_tokens.py
    ```
@@ -248,7 +251,15 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
 | `rabbitmq` | `5672` / `15672` | Broker AMQP / Consola web (`gestilab` / `gestilab-prueba`) |
 | `seaweedfs` | `8333` | Pasarela S3 (bucket `gestilab-fotos`) |
 
-Ninguno colisiona con los puertos reservados de los microservicios (`8080`, `8081`, `8090`, `8091`).
+Los microservicios publican su API y su salud en `8080`/`8081` (inventario) y `8090`/`8091` (préstamos).
+Préstamos consulta a inventario por la red de Compose y espera la creación del bucket. Los servicios validan
+el emisor que ve el navegador (`localhost` y el puerto publicado por defecto). Consultan las llaves por el
+nombre interno `keycloak`. Si cambias el emisor, configura la misma dirección pública en Angular y en
+`KEYCLOAK_ISSUER_URI`. Los orígenes CORS de ambos servicios salen de `GESTILAB_CORS_ORIGINS`.
+
+El Compose raíz es para desarrollo. Para levantar solo la infraestructura, selecciona los servicios
+`postgres-inventario postgres-prestamos keycloak rabbitmq seaweedfs-init` al ejecutar `docker compose up`.
+Si también vas a ejecutar un microservicio fuera de Compose, reserva sus puertos para esa instancia.
 
 ### Convivencia con los `compose.yml` de cada servicio
 
@@ -262,7 +273,7 @@ Ninguno colisiona con los puertos reservados de los microservicios (`8080`, `808
     - **`keycloak/compose.yml` (Keycloak suelto):** publica Keycloak en el mismo puerto **`8180`** que el `compose.yaml` de la raíz, por lo que **no pueden estar levantados a la vez**. Si necesitas la infraestructura completa, usa solo el `compose.yaml` de la raíz, que ya incluye Keycloak con el realm `gestilab`. Usa `keycloak/compose.yml` únicamente si quieres Keycloak solo, y bájalo antes de levantar el de la raíz:
       ```bash
       docker compose -f keycloak/compose.yml down
-      docker compose up -d --wait
+      docker compose up -d --build --wait
       ```
 
 
