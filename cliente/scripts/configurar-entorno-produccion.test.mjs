@@ -34,7 +34,7 @@ for (const base of [
   'https://[::1]', 'https://prestamos.example.com', 'https://prestamos.example.org.',
   'https://servidor.test', 'https://servidor', 'https://usuario@servidor.net',
   'https://servidor.net?x=', 'https://servidor.net#', 'https://servidor .net',
-  '//servidor.net', 'https:servidor.net', 'texto',
+  '//servidor.net', 'https:servidor.net', 'https:///servidor.net', 'texto',
 ]) {
   test(`rechaza la base ${base}`, () => {
     assert.throws(() => configurarEntorno({

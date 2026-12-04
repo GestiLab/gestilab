@@ -9,7 +9,7 @@ const dominiosReservados = [
 function leerUrl(variables, nombre, ruta) {
   const valor = variables[nombre]?.trim();
   const url = URL.parse(valor ?? '');
-  if (!url || !valor.startsWith('https://') || /[\s\\?#]/u.test(valor) ||
+  if (!url || !/^https:\/\/[^/]/u.test(valor) || /[\s\\?#]/u.test(valor) ||
       url.username || url.password) {
     throw new Error(`${nombre} debe contener una URL HTTPS válida, sin credenciales, consulta ni fragmento.`);
   }
@@ -40,7 +40,7 @@ export function configurarEntorno(variables) {
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const entorno = configurarEntorno(process.env);
     const destino = new URL('../src/environments/environment.ts', import.meta.url);
