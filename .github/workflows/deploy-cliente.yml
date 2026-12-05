@@ -1,0 +1,101 @@
+name: Despliegue Cliente Angular - Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cliente/**'
+      - '.github/workflows/deploy-cliente.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cliente-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-cliente:
+    name: Publicar en Cloudflare Pages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Rechazar despliegues fuera de main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::El despliegue solo se permite desde main."
+          exit 1
+
+      - name: Obtener codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cliente/package-lock.json
+
+      - name: Instalar dependencias
+        working-directory: cliente
+        run: npm ci
+
+      - name: Configurar entorno de produccion
+        id: produccion
+        working-directory: cliente
+        shell: bash
+        env:
+          GESTILAB_INVENTARIO_API_URL: ${{ vars.GESTILAB_INVENTARIO_API_URL }}
+          GESTILAB_PRESTAMOS_API_URL: ${{ vars.GESTILAB_PRESTAMOS_API_URL }}
+          GESTILAB_KEYCLOAK_ISSUER: ${{ vars.GESTILAB_KEYCLOAK_ISSUER }}
+        run: |
+          node --test scripts/configurar-entorno-produccion.test.mjs
+
+          faltantes=()
+          for variable in GESTILAB_INVENTARIO_API_URL GESTILAB_PRESTAMOS_API_URL GESTILAB_KEYCLOAK_ISSUER; do
+            if [[ ! "${!variable}" =~ [^[:space:]] ]]; then
+              faltantes+=("$variable")
+            fi
+          done
+
+          if (( ${#faltantes[@]} > 0 )); then
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "::error::Despliegue manual cancelado. Faltan variables de produccion: ${faltantes[*]}."
+              exit 1
+            fi
+            echo "::notice::Publicacion automatica omitida. Faltan variables de produccion: ${faltantes[*]}."
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          node scripts/configurar-entorno-produccion.mjs
+          echo "publicar=true" >> "$GITHUB_OUTPUT"
+
+      - name: Probar y compilar cliente
+        working-directory: cliente
+        run: |
+          npm test -- --watch=false
+          npm run build
+
+      - name: Verificar ausencia de localhost en el bundle
+        working-directory: cliente
+        shell: bash
+        run: |
+          if grep -RqsE "http://localhost:(8080|8090|8180)" dist/cliente/browser; then
+            echo "Error: el compilado de produccion contiene referencias a localhost"
+            exit 1
+          fi
+
+      - name: Desplegar en Cloudflare Pages
+        if: steps.produccion.outputs.publicar == 'true'
+        working-directory: cliente
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Faltan secretos de Cloudflare Pages (CLOUDFLARE_API_TOKEN o CLOUDFLARE_ACCOUNT_ID)."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages deploy dist/cliente/browser --project-name=gestilab-tedesoft3 --branch=main

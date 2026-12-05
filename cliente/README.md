@@ -42,7 +42,30 @@ src/app/
 ```
 Las pruebas (`*.spec.ts`) van junto al archivo que prueban.
 
-Para probar el cliente con ambos servicios en desarrollo, iniciar cada servicio con
-`GESTILAB_CORS_ORIGINS=http://localhost:4200`. La variable acepta orígenes
+Para probar el cliente con ambos servicios (en desarrollo o desde producción), iniciar cada servicio con
+`GESTILAB_CORS_ORIGINS=http://localhost:4200,https://gestilab-tedesoft3.pages.dev`. La variable acepta orígenes
 exactos separados por comas. Si queda vacía, las API no admiten solicitudes de
 otros orígenes. Los endpoints conservan sus requisitos de autenticación y rol.
+
+## Despliegue en la nube (Cloudflare Pages)
+
+- **URL pública:** https://gestilab-tedesoft3.pages.dev
+- **Alojamiento:** archivos estáticos en `dist/cliente/browser`, sin contenedor ni proxy.
+  Las rutas internas de Angular (`/catalogo`, `/retrasos`) devuelven `index.html`.
+
+### Publicación desde GitHub Actions
+
+El workflow `.github/workflows/deploy-cliente.yml` publica los cambios de cliente integrados en `main`.
+Para iniciarlo manualmente desde Actions, selecciona `main`. El job solo se ejecuta sobre esa rama.
+
+Requiere en el repositorio de GitHub:
+
+- **Secretos:** `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
+- **Variables obligatorias:** `GESTILAB_INVENTARIO_API_URL`, `GESTILAB_PRESTAMOS_API_URL` y
+  `GESTILAB_KEYCLOAK_ISSUER`. Usa las URL públicas de SCRUM-42 con HTTPS, un nombre de dominio
+  y las rutas base `/api/v1/inventario-service`, `/api/v1/prestamos-service` y `/realms/gestilab`.
+
+Para comprobar la validación sin publicar, ejecuta
+`node --test scripts/configurar-entorno-produccion.test.mjs` desde `cliente/`.
+`npm start` sigue usando el entorno de desarrollo. El archivo de producción versionado lleva
+marcadores de ejemplo para que las comprobaciones ordinarias de Angular puedan compilar sin las variables.
