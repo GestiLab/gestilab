@@ -195,6 +195,7 @@ export class Catalogo implements OnInit, OnDestroy {
 
   // El servicio decide si se puede; la pantalla solo le avisa qué unidad eligió la persona.
   solicitar(unidad: Unidad): void {
+    if (this.prestamos.solicitando()) return;   // ya hay una en curso: el servicio la ignoraría y el aviso nombraría otra unidad
     this.unidadSolicitada.set(unidad.numeroInventario);
     this.prestamos.solicitar(unidad.id);
   }

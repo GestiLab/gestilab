@@ -432,6 +432,21 @@ describe('Catalogo (pantalla)', () => {
       http.expectOne(urlPrestamos).flush(SOLICITADO, { status: 201, statusText: 'Created' });
     });
 
+    it('si se pulsa otra unidad mientras hay una solicitud en curso, se manda una sola y el aviso nombra la primera', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 2, content: unidades(2) });
+
+      botonesSolicitar()[0].click();
+      botonesSolicitar()[1].click();           // el servicio la ignora: ya hay una en curso
+      const peticion = http.expectOne(urlPrestamos);   // falla si salieron dos
+      expect(peticion.request.body).toEqual({ unidadId: 1 });
+      peticion.flush(SOLICITADO, { status: 201, statusText: 'Created' });
+      await pintar();
+
+      expect(html().textContent).toContain('Solicitud de MULT-001 registrada');
+      expect(html().textContent).not.toContain('MULT-002 registrada');
+    });
+
     it('accesibilidad: el botón pulsado no pierde el foco mientras se envía', async () => {
       await conSesion(['usuario']);
       await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
