@@ -2,10 +2,11 @@ import { Routes } from '@angular/router';
 import { Auxiliar } from './components/auxiliar/auxiliar';
 import { Catalogo } from './components/catalogo/catalogo';
 import { Inicio } from './components/inicio/inicio';
+import { MisPrestamos } from './components/mis-prestamos/mis-prestamos';
 import { Retrasos } from './components/retrasos/retrasos';
 import { rolPermitido } from './auth/rol-permitido';
 import { sesionIniciada } from './auth/sesion-iniciada';
-import { ROLES_AUXILIAR, ROLES_CATALOGO, ROLES_RETRASOS } from './auth/roles';
+import { ROLES_AUXILIAR, ROLES_CATALOGO, ROLES_MIS_PRESTAMOS, ROLES_RETRASOS } from './auth/roles';
 
 // Cada pantalla agrega aquí su ruta cuando se construye.
 // `title` es lo que aparece en la pestaña del navegador.
@@ -18,6 +19,13 @@ export const routes: Routes = [
     title: 'Catálogo de equipos · GestiLab',
     canActivate: [sesionIniciada, rolPermitido],
     data: { roles: ROLES_CATALOGO },
+  },
+  {
+    path: 'mis-prestamos',
+    component: MisPrestamos,
+    title: 'Mis préstamos · GestiLab',
+    canActivate: [sesionIniciada, rolPermitido],
+    data: { roles: ROLES_MIS_PRESTAMOS },
   },
   {
     path: 'auxiliar',

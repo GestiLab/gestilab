@@ -82,6 +82,15 @@ describe('App', () => {
       expect(usuario.querySelector('nav')?.textContent).not.toContain('Atender préstamos');
     });
 
+    it('el usuario ve la opción Mis préstamos y el auxiliar no', async () => {
+      const comoUsuario = await arrancar(['usuario']);
+      expect(comoUsuario.querySelector('nav')?.textContent).toContain('Mis préstamos');
+      fixture.destroy();
+
+      const comoAuxiliar = await arrancar(['auxiliar']);
+      expect(comoAuxiliar.querySelector('nav')?.textContent).not.toContain('Mis préstamos');
+    });
+
     it('CA-5: una persona sin rol conocido no ve ninguna opción', async () => {
       const compiled = await arrancar([]);
       expect(compiled.querySelector('nav')?.textContent).not.toContain('Catálogo');
@@ -170,6 +179,30 @@ describe('App', () => {
       await harness.navigateByUrl('/auxiliar');
       expect(oauth.llamadas).toContain('initCodeFlow');
       expect(TestBed.inject(Router).url).not.toBe('/auxiliar');
+    });
+
+    it('Mis préstamos: sin sesión lleva a iniciar sesión y no entra', async () => {
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-prestamos');
+      expect(oauth.llamadas).toContain('initCodeFlow');
+      expect(TestBed.inject(Router).url).not.toBe('/mis-prestamos');
+    });
+
+    it('Mis préstamos: un usuario entra', async () => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: ['usuario'] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-prestamos');
+      expect(TestBed.inject(Router).url).toBe('/mis-prestamos');
+    });
+
+    it('Mis préstamos: un auxiliar no entra y vuelve a la raíz', async () => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: ['auxiliar'] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-prestamos');
+      expect(TestBed.inject(Router).url).toBe('/');
     });
 
     it('CA-7: la raíz es pública y no pide iniciar sesión', async () => {
