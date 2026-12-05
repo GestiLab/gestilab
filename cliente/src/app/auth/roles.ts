@@ -9,6 +9,7 @@ export const ROLES_AUXILIAR: Rol[] = ['auxiliar'];
 export const ROLES_MIS_PRESTAMOS: Rol[] = ['usuario'];
 // Solo el usuario solicita unidades: si el auxiliar lo intentara, el servicio respondería 403.
 export const ROLES_SOLICITAR: Rol[] = ['usuario'];
+export const ROLES_ADMINISTRACION: Rol[] = ['auxiliar'];
 
 // Una opción del menú: solo la ve quien tenga alguno de sus roles (CA-5).
 export interface OpcionMenu {
@@ -23,4 +24,6 @@ export const OPCIONES_MENU: OpcionMenu[] = [
   { texto: 'Mis préstamos', ruta: '/mis-prestamos', roles: ROLES_MIS_PRESTAMOS },
   { texto: 'Atender préstamos', ruta: '/auxiliar', roles: ROLES_AUXILIAR },
   { texto: 'Retrasos', ruta: '/retrasos', roles: ROLES_RETRASOS },
+  { texto: 'Tipos', ruta: '/admin/tipos', roles: ROLES_ADMINISTRACION },
+  { texto: 'Unidades', ruta: '/admin/unidades', roles: ROLES_ADMINISTRACION },
 ];

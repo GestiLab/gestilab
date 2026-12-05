@@ -132,7 +132,7 @@ class UnidadServiceTest {
     @DisplayName("CA-3: actualizar al estado EN_REVISION lo refleja")
     void actualizarAEnRevision() {
         TipoEquipo multimetro = tipo(1L, "Multímetro");
-        when(unidadRepository.findById(10L))
+        when(unidadRepository.buscarParaActualizar(10L))
                 .thenReturn(Optional.of(unidad(10L, multimetro, "MUL-014", EstadoUnidad.DISPONIBLE)));
         when(tipoEquipoRepository.findById(1L)).thenReturn(Optional.of(multimetro));
         when(unidadRepository.existsByNumeroInventarioIgnoreCaseAndIdNot("MUL-014", 10L)).thenReturn(false);
@@ -148,7 +148,7 @@ class UnidadServiceTest {
     void actualizarConNumeroDeOtra() {
         TipoEquipo multimetro = tipo(1L, "Multímetro");
         Unidad existente = unidad(10L, multimetro, "MUL-014", EstadoUnidad.DISPONIBLE);
-        when(unidadRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(unidadRepository.buscarParaActualizar(10L)).thenReturn(Optional.of(existente));
         when(tipoEquipoRepository.findById(1L)).thenReturn(Optional.of(multimetro));
         when(unidadRepository.existsByNumeroInventarioIgnoreCaseAndIdNot("MUL-020", 10L)).thenReturn(true);
 
@@ -163,7 +163,7 @@ class UnidadServiceTest {
     @Test
     @DisplayName("actualizar una unidad inexistente lanza RecursoNoEncontradoException")
     void actualizarInexistente() {
-        when(unidadRepository.findById(999L)).thenReturn(Optional.empty());
+        when(unidadRepository.buscarParaActualizar(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.actualizar(999L, 1L, "MUL-014", EstadoUnidad.DISPONIBLE, null))
                 .isInstanceOf(RecursoNoEncontradoException.class)
@@ -174,7 +174,7 @@ class UnidadServiceTest {
     @DisplayName("actualizar hacia un tipo inexistente lanza RecursoNoEncontradoException")
     void actualizarConTipoInexistente() {
         TipoEquipo multimetro = tipo(1L, "Multímetro");
-        when(unidadRepository.findById(10L))
+        when(unidadRepository.buscarParaActualizar(10L))
                 .thenReturn(Optional.of(unidad(10L, multimetro, "MUL-014", EstadoUnidad.DISPONIBLE)));
         when(tipoEquipoRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -201,7 +201,7 @@ class UnidadServiceTest {
     void actualizarHaciaPrestada() {
         TipoEquipo multimetro = tipo(1L, "Multímetro");
         Unidad existente = unidad(10L, multimetro, "MUL-014", EstadoUnidad.DISPONIBLE);
-        when(unidadRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(unidadRepository.buscarParaActualizar(10L)).thenReturn(Optional.of(existente));
 
         assertThatThrownBy(() -> service.actualizar(10L, 1L, "MUL-014", EstadoUnidad.PRESTADA, "Nueva nota"))
                 .isInstanceOf(EstadoNoAsignableException.class);
@@ -211,11 +211,24 @@ class UnidadServiceTest {
     }
 
     @Test
+    @DisplayName("un formulario anterior a la entrega no puede sacar la unidad de PRESTADA")
+    void rechazaEdicionDesactualizadaDeUnidadPrestada() {
+        TipoEquipo multimetro = tipo(1L, "Multímetro");
+        Unidad prestada = unidad(10L, multimetro, "MUL-014", EstadoUnidad.PRESTADA);
+        when(unidadRepository.buscarParaActualizar(10L)).thenReturn(Optional.of(prestada));
+
+        assertThatThrownBy(() -> service.actualizar(10L, 1L, "MUL-014", EstadoUnidad.DISPONIBLE, "Nota"))
+                .isInstanceOf(ReglaNegocioException.class);
+        assertThat(prestada.getEstado()).isEqualTo(EstadoUnidad.PRESTADA);
+        assertThat(prestada.getObservaciones()).isNull();
+    }
+
+    @Test
     @DisplayName("editar una unidad que YA está prestada mandando PRESTADA cambia los datos y conserva el estado")
     void actualizarUnidadYaPrestada() {
         TipoEquipo multimetro = tipo(1L, "Multímetro");
         Unidad prestada = unidad(10L, multimetro, "MUL-014", EstadoUnidad.PRESTADA);
-        when(unidadRepository.findById(10L)).thenReturn(Optional.of(prestada));
+        when(unidadRepository.buscarParaActualizar(10L)).thenReturn(Optional.of(prestada));
         when(tipoEquipoRepository.findById(1L)).thenReturn(Optional.of(multimetro));
         when(unidadRepository.existsByNumeroInventarioIgnoreCaseAndIdNot("MUL-014", 10L)).thenReturn(false);
 

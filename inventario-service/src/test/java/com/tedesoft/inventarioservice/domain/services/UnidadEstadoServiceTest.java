@@ -67,7 +67,7 @@ class UnidadEstadoServiceTest {
     @DisplayName("CA-1: una unidad disponible queda prestada")
     void quedaPrestada() {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
-        when(unidadRepository.findById(14L)).thenReturn(Optional.of(unidad));
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
         ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.PRESTADA, T0);
 
@@ -80,7 +80,7 @@ class UnidadEstadoServiceTest {
     void quedaDisponible() {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
         unidad.aplicarEventoDeEstado(EstadoUnidad.PRESTADA, T0);
-        when(unidadRepository.findById(14L)).thenReturn(Optional.of(unidad));
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
         ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.DISPONIBLE, T1);
 
@@ -92,7 +92,7 @@ class UnidadEstadoServiceTest {
     @DisplayName("CA-4: el evento repetido no falla, no cambia nada y no es una advertencia")
     void eventoRepetido() {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
-        when(unidadRepository.findById(14L)).thenReturn(Optional.of(unidad));
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
         service.aplicarCambioDeEstado(14L, EstadoUnidad.PRESTADA, T0);
         ResultadoEventoEstado segunda = service.aplicarCambioDeEstado(14L, EstadoUnidad.PRESTADA, T0);
@@ -105,7 +105,7 @@ class UnidadEstadoServiceTest {
     @Test
     @DisplayName("CA-5: una unidad inexistente se descarta con un registro y sin excepción")
     void unidadInexistente() {
-        when(unidadRepository.findById(999L)).thenReturn(Optional.empty());
+        when(unidadRepository.buscarParaActualizar(999L)).thenReturn(Optional.empty());
 
         ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(999L, EstadoUnidad.PRESTADA, T0);
 
@@ -118,7 +118,7 @@ class UnidadEstadoServiceTest {
     void fueraDeOrden() {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
         unidad.aplicarEventoDeEstado(EstadoUnidad.PRESTADA, T1);
-        when(unidadRepository.findById(14L)).thenReturn(Optional.of(unidad));
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
         ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.DISPONIBLE, T0);
 
@@ -131,7 +131,7 @@ class UnidadEstadoServiceTest {
     @DisplayName("CA-10: una unidad en revisión no pasa a prestada; se descarta con un registro")
     void unidadEnRevision() {
         Unidad unidad = unidad(EstadoUnidad.EN_REVISION);
-        when(unidadRepository.findById(14L)).thenReturn(Optional.of(unidad));
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
         ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.PRESTADA, T0);
 
@@ -144,7 +144,7 @@ class UnidadEstadoServiceTest {
     @DisplayName("un estado que el flujo no maneja se descarta con un registro")
     void estadoNoAdmitido() {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
-        when(unidadRepository.findById(14L)).thenReturn(Optional.of(unidad));
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
         ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.EN_REVISION, T0);
 

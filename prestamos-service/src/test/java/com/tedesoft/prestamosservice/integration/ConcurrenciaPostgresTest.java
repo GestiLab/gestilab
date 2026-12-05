@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -276,6 +275,34 @@ class ConcurrenciaPostgresTest {
     // ==========================================
 
     @Test
+    @DisplayName("si falla el índice nuevo, se conserva el índice anterior y se propaga el error")
+    void conservaIndiceAnteriorCuandoFallaLaMigracion() {
+        jdbc.execute("DROP INDEX ux_prestamo_unidad_abierto");
+        jdbc.execute("CREATE UNIQUE INDEX ux_prestamo_unidad_abierto ON prestamo (unidad_id) "
+                + "WHERE estado IN ('SOLICITADO', 'ENTREGADO')");
+        LocalDate hoy = LocalDate.of(2026, 11, 27);
+
+        try {
+            dao.saveAndFlush(Prestamo.solicitar(14L, 2L, "ana", 7, hoy));
+            dao.saveAndFlush(Prestamo.solicitar(14L, 2L, "luis", 7, hoy, true));
+
+            assertThatThrownBy(indice::migrar)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("HAVING COUNT(*) > 1")
+                    .hasCauseInstanceOf(DataIntegrityViolationException.class);
+            String definicion = jdbc.queryForObject(
+                    "SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_prestamo_unidad_abierto'",
+                    String.class);
+            assertThat(definicion).contains("UNIQUE", "SOLICITADO", "ENTREGADO")
+                    .doesNotContain("PENDIENTE_AUTORIZACION");
+            assertThat(dao.count()).isEqualTo(2);
+        } finally {
+            limpiar();
+            indice.migrar();
+        }
+    }
+
+    @Test
     @DisplayName("La migración permite el nuevo estado sin eliminar préstamos existentes")
     void migracionCheckConservaPrestamos() {
 
@@ -307,7 +334,7 @@ class ConcurrenciaPostgresTest {
         } finally {
 
             // Ejecutar el mismo componente que se utiliza al arrancar el servicio.
-            indice.run(new DefaultApplicationArguments());
+            indice.migrar();
         }
 
         // Después de la migración, el nuevo estado puede guardarse.

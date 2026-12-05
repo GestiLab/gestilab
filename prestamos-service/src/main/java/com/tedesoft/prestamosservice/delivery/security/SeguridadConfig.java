@@ -58,7 +58,7 @@ public class SeguridadConfig {
                 .map(String::strip)
                 .filter(valor -> !valor.isEmpty() && !valor.contains("*"))
                 .toList());
-        cors.setAllowedMethods(List.of("GET", "POST", "PATCH"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
         UrlBasedCorsConfigurationSource origen = new UrlBasedCorsConfigurationSource();
         origen.registerCorsConfiguration("/api/" + versionApi + "/prestamos-service/**", cors);
