@@ -1,39 +1,35 @@
 package com.tedesoft.prestamosservice.infrastructure.persistence;
 
 import com.tedesoft.prestamosservice.domain.entities.EstadoPrestamo;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
- * Una unidad no puede tener dos préstamos abiertos. Las anotaciones de JPA no pueden declarar un índice único
- * parcial, así que se crea con SQL propio de PostgreSQL al arrancar (después de que Hibernate crea la tabla).
- * Los estados "abiertos" salen de {@link EstadoPrestamo#activos()}: si se agrega uno (autorización previa),
- * el índice lo incluye porque se recrea en cada arranque (DROP y CREATE; el servicio aún no atiende peticiones).
- *
- * <p>Si la base ya tiene dos préstamos abiertos de la misma unidad, el índice no se puede crear: se registra
- * un ERROR con el SQL y el servicio arranca igual (la comprobación en código sigue activa).
- *
- * <p>La autorización previa también exige actualizar la restricción CHECK de la columna estado,
- * porque Hibernate no actualiza automáticamente esa restricción en una base existente. A diferencia del
- * índice, si esa migración falla el servicio <b>no arranca</b> (decisión de SCRUM-31): con un CHECK viejo
- * la base rechazaría PENDIENTE_AUTORIZACION y la solicitud respondería un 409 engañoso («unidad ya prestada»). Como el índice, se aplica en cada arranque.
+ * PostgreSQL limita a un préstamo activo por unidad con un índice único parcial.
+ * Hibernate crea la tabla primero. El índice y el CHECK se actualizan juntos antes
+ * de aceptar peticiones, y PostgreSQL revierte ambos cambios si la migración falla.
  */
 @Slf4j
 @Component
-public class IndiceUnicoPrestamoAbierto implements ApplicationRunner {
+@DependsOn("entityManagerFactory")
+public class IndiceUnicoPrestamoAbierto {
 
     static final String NOMBRE = "ux_prestamo_unidad_abierto";
-
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate transaccion;
 
-    public IndiceUnicoPrestamoAbierto(JdbcTemplate jdbc) {
+    public IndiceUnicoPrestamoAbierto(JdbcTemplate jdbc, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
+        this.transaccion = new TransactionTemplate(manager);
     }
 
     static String sqlEliminar() {
@@ -41,11 +37,20 @@ public class IndiceUnicoPrestamoAbierto implements ApplicationRunner {
     }
 
     static String sql() {
-        String estados = EstadoPrestamo.activos().stream()
+        return "CREATE UNIQUE INDEX " + NOMBRE
+                + " ON prestamo (unidad_id) WHERE estado IN (" + estadosActivos() + ")";
+    }
+
+    /** Consulta para encontrar las unidades que impiden crear el índice. */
+    static String sqlDuplicados() {
+        return "SELECT unidad_id, COUNT(*) FROM prestamo WHERE estado IN (" + estadosActivos() + ")"
+                + " GROUP BY unidad_id HAVING COUNT(*) > 1";
+    }
+
+    private static String estadosActivos() {
+        return EstadoPrestamo.activos().stream()
                 .map(e -> "'" + e.name() + "'")
                 .collect(Collectors.joining(", "));
-        return "CREATE UNIQUE INDEX " + NOMBRE
-                + " ON prestamo (unidad_id) WHERE estado IN (" + estados + ")";
     }
 
     /**
@@ -66,25 +71,23 @@ public class IndiceUnicoPrestamoAbierto implements ApplicationRunner {
                 + "CHECK (estado IN (" + estados + "))";
     }
 
-    @Override
-    public void run(ApplicationArguments args) {
+    @PostConstruct
+    public void migrar() {
         if (!ControlConcurrenciaTransaccional.BaseDeDatos.esPostgres(jdbc)) {
             return;
         }
 
-        // Actualizar primero los estados admitidos por PostgreSQL.
-        // Si falla la migración, el servicio no debe arrancar con un CHECK incompatible.
-        jdbc.execute(sqlActualizarCheck());
-
-        log.info("Restricción CHECK de estados de préstamo actualizada");
-
         try {
-            jdbc.execute(sqlEliminar());
-            jdbc.execute(sql());
-            log.info("Índice único de préstamos abiertos listo: {}", NOMBRE);
-        } catch (Exception e) {
-            log.error("No se pudo crear el índice único de préstamos abiertos (¿hay una unidad con dos préstamos "
-                    + "abiertos?). Corrige los datos y ejecuta: {}", sql(), e);
+            transaccion.executeWithoutResult(estado -> {
+                jdbc.execute(sqlActualizarCheck());
+                jdbc.execute(sqlEliminar());
+                jdbc.execute(sql());
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw new IllegalStateException("No se pudo crear el índice " + NOMBRE
+                    + ": los datos actuales no lo cumplen y el servicio no arranca. Busque las unidades con más de"
+                    + " un préstamo abierto, corríjalas y reinicie: " + sqlDuplicados(), e);
         }
+        log.info("Restricción de estados e índice único de préstamos abiertos listos: {}", NOMBRE);
     }
 }

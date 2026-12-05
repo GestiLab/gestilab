@@ -1,5 +1,6 @@
 package com.tedesoft.inventarioservice.delivery.exception;
 
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.tedesoft.inventarioservice.delivery.security.RegistroAccesoRechazado;
 import com.tedesoft.inventarioservice.delivery.security.RespuestaErrorSeguridad;
 import com.tedesoft.inventarioservice.domain.exception.RecursoNoEncontradoException;
@@ -63,6 +64,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> jsonIlegible(HttpMessageNotReadableException ex) {
+        // Un JSON bien escrito con un valor de otro tipo (1.5 donde va un entero) señala su campo
+        if (ex.getCause() instanceof MismatchedInputException error && !error.getPath().isEmpty()
+                && error.getPath().get(0).getFieldName() != null) {
+            return construir(HttpStatus.BAD_REQUEST, "Datos de entrada inválidos",
+                    Map.of(error.getPath().get(0).getFieldName(), "El valor no tiene el formato esperado"));
+        }
         return construir(HttpStatus.BAD_REQUEST, "El cuerpo de la petición no es un JSON válido", null);
     }
 
