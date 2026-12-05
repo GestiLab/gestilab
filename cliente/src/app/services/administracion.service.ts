@@ -136,7 +136,7 @@ export class AdministracionService {
   }
 
   // Con id edita; sin id crea.
-  guardarUnidad(id: number | null, datos: DatosUnidad, alGuardar: () => void): void {
+  guardarUnidad(id: number | null, datos: DatosUnidad, alGuardar: () => void, alFallar?: () => void): void {
     this.guardar<UnidadAdmin>(this.unidadesUrl, id, datos, (guardada) => {
       if (id === null) {
         // El servicio ordena por id: la nueva queda al final, y un filtro podría ocultarla.
@@ -147,12 +147,18 @@ export class AdministracionService {
       }
       this._confirmacion.set(`Unidad "${guardada.numeroInventario}" guardada.`);
       alGuardar();
-    });
+    }, alFallar);
   }
 
   limpiarFiltros(): void {
     this._filtroTipo.set(null);
     this._filtroEstado.set(null);
+  }
+
+  // El mensaje del servicio hablaba de un estado que el formulario ya no muestra.
+  avisarCambioDeEstado(): void {
+    this._erroresCampo.set({});
+    this._errorGuardar.set('La unidad cambió de estado mientras la editabas. Revisa los datos y guarda de nuevo.');
   }
 
   // Al entrar a una pantalla o abrir un formulario no deben quedar mensajes anteriores.
@@ -163,7 +169,8 @@ export class AdministracionService {
   }
 
   // ── Detalle interno ─────────────────────────────────────────────────────
-  private guardar<T>(url: string, id: number | null, datos: object, alResponder: (guardado: T) => void): void {
+  private guardar<T>(url: string, id: number | null, datos: object, alResponder: (guardado: T) => void,
+                     alFallar?: () => void): void {
     if (this._guardando()) return;       // un doble clic no guarda dos veces
     this.limpiarMensajes();
     this._guardando.set(true);
@@ -174,6 +181,7 @@ export class AdministracionService {
       error: (err: HttpErrorResponse) => {
         this._errorGuardar.set(this.describirError(err));
         this._erroresCampo.set(err.error?.errores ?? {});   // solo viene en los 400 de validación
+        if (err.status === 400 || err.status === 409) alFallar?.();
       },
     });
   }

@@ -173,6 +173,44 @@ describe('AdminUnidades (pantalla)', () => {
     expect(html().querySelector('#error-observaciones')?.textContent).toBe('Muy largas');
   });
 
+  it('si se entregó mientras se editaba, el estado pasa a fijo y se conserva lo escrito', async () => {
+    await abrir();
+    await editar(UNIDAD);
+    escribir('observaciones', 'Falta una punta');
+    await pulsar('Guardar');
+    http.expectOne({ method: 'PUT', url: `${url}/5` })
+      .flush({ mensaje: 'La unidad está prestada.' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne({ method: 'GET', url: `${url}/5` }).flush({ ...UNIDAD, estado: 'PRESTADA' });
+    await pintar();
+
+    expect(html().querySelector('#estado-fijo')?.textContent).toContain('Prestada');
+    expect(campo<HTMLTextAreaElement>('observaciones').value).toBe('Falta una punta');
+    expect(html().querySelector('form [role="alert"]')?.textContent).toContain('cambió de estado');
+
+    await pulsar('Guardar');
+    const segundo = http.expectOne({ method: 'PUT', url: `${url}/5` });
+    expect(segundo.request.body.estado).toBe('PRESTADA');
+    segundo.flush({ ...UNIDAD, estado: 'PRESTADA', observaciones: 'Falta una punta' });
+    responder([UNIDAD]);
+  });
+
+  it('si se devolvió mientras se editaba, vuelve el selector de estado', async () => {
+    const prestada: UnidadAdmin = { ...UNIDAD, estado: 'PRESTADA' };
+    await abrir([prestada]);
+    await editar(prestada);
+    await pulsar('Guardar');
+    http.expectOne({ method: 'PUT', url: `${url}/5` }).flush(
+      { mensaje: 'Datos de entrada inválidos', errores: { estado: 'Estado no permitido.' } },
+      { status: 400, statusText: 'Bad Request' });
+    http.expectOne({ method: 'GET', url: `${url}/5` }).flush(UNIDAD);
+    await pintar();
+
+    expect(html().querySelector('#estado-fijo')).toBeNull();
+    const estado = campo<HTMLSelectElement>('estado');
+    expect(estado.options[estado.selectedIndex].textContent?.trim()).toBe('Disponible');
+    expect(html().querySelector('#error-estado')?.textContent?.trim()).toBe('');
+  });
+
   it('filtra por tipo y estado, y al crear una unidad los filtros vuelven a Todos', async () => {
     await abrir();
     const [tipo, estado] = Array.from(html().querySelectorAll<HTMLSelectElement>('.filtros select'));

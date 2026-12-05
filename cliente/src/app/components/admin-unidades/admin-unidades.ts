@@ -217,11 +217,13 @@ export class AdminUnidades implements OnInit, OnDestroy {
 
   protected guardar(): void {
     this.admin.cancelarApertura();
+    const unidad = this.editando();
     const valores = this.formulario.getRawValue();
     this.admin.guardarUnidad(
-      this.editando()?.id ?? null,
+      unidad?.id ?? null,
       { ...valores, observaciones: valores.observaciones || null },
       () => this.ocultar(),
+      () => { if (unidad) this.revisarPrestamo(unidad); },
     );
   }
 
@@ -244,6 +246,17 @@ export class AdminUnidades implements OnInit, OnDestroy {
   protected alFiltrarEstado(evento: Event): void {
     const valor = (evento.target as HTMLSelectElement).value;
     this.admin.cambiarFiltroEstado(valor === '' ? null : (valor as EstadoUnidad));
+  }
+
+  // Si el guardado falló porque la unidad se entregó o se devolvió con el formulario abierto,
+  // se pone al día el estado sin perder lo escrito. Cualquier otro fallo conserva su mensaje.
+  private revisarPrestamo(anterior: UnidadAdmin): void {
+    this.admin.abrirUnidad(anterior.id, (actual) => {
+      if ((actual.estado === 'PRESTADA') === (anterior.estado === 'PRESTADA')) return;
+      this.formulario.controls.estado.setValue(actual.estado);
+      this.editando.set(actual);
+      this.admin.avisarCambioDeEstado();
+    });
   }
 
   private abrir(unidad: UnidadAdmin | null): void {
