@@ -503,6 +503,20 @@ describe('Catalogo (pantalla)', () => {
       expect(alertas()).toContain('No hay conexión con el servicio de préstamos');
     });
 
+    it('si se sale y se vuelve antes de la respuesta, el aviso sigue nombrando la unidad', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+      botonesSolicitar()[0].click();
+      const peticion = http.expectOne(urlPrestamos);
+
+      fixture.destroy();                                       // la persona se va a otra pantalla
+      await abrirPantalla();                                   // y vuelve antes de que responda
+      peticion.flush(SOLICITADO, { status: 201, statusText: 'Created' });
+      await pintar();
+
+      expect(html().textContent).toContain('Solicitud de MULT-001 registrada');
+    });
+
     it('al volver a la pantalla no queda la confirmación de una solicitud anterior', async () => {
       await conSesion(['usuario']);
       const prestamos = TestBed.inject(PrestamosService);

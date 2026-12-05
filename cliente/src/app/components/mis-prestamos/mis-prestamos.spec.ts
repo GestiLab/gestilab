@@ -42,7 +42,36 @@ describe('MisPrestamos (pantalla)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  const urlUnidad = (id: number) => `${environment.apiUrl}/unidades/${id}`;
+
+  // Los números de inventario se piden aparte; las pruebas que no los miran los descartan aquí.
+  afterEach(() => {
+    http.match((r) => r.url.startsWith(`${environment.apiUrl}/unidades/`));
+    http.verify();
+  });
+
+  it('muestra el número de inventario de cada unidad y no su identificador interno', async () => {
+    abrir();
+    http.expectOne(url).flush(PRESTAMOS);
+    http.expectOne(urlUnidad(31)).flush({ id: 31, numeroInventario: 'CAM-001' });
+    http.expectOne(urlUnidad(12)).flush({ id: 12, numeroInventario: 'MULT-012' });
+    await pintar();
+
+    expect(filas()[0].querySelector('td')?.textContent?.trim()).toBe('CAM-001');
+    expect(filas()[1].querySelector('td')?.textContent?.trim()).toBe('MULT-012');
+  });
+
+  it('si inventario no responde, la lista se muestra igual con el identificador y sin error', async () => {
+    abrir();
+    http.expectOne(url).flush(PRESTAMOS);
+    http.expectOne(urlUnidad(31)).error(new ProgressEvent('error'));
+    http.expectOne(urlUnidad(12)).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await pintar();
+
+    expect(filas().length).toBe(2);
+    expect(filas()[0].querySelector('td')?.textContent?.trim()).toBe('31');
+    expect(html().querySelector('[role="alert"]')?.textContent?.trim()).toBe('');
+  });
 
   it('SCRUM-35 CA-4: al abrirla pide la lista y muestra cada préstamo con su estado y su fecha de devolución', async () => {
     abrir();

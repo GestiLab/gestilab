@@ -55,7 +55,7 @@ import { ETIQUETA_ESTADO_PRESTAMO } from '../../models/prestamo';
             <tbody>
               @for (prestamo of prestamos.misPrestamos(); track prestamo.id) {
                 <tr>
-                  <td>{{ prestamo.unidadId }}</td>
+                  <td>{{ prestamos.numerosDeUnidad()[prestamo.unidadId] ?? prestamo.unidadId }}</td>
                   <td>{{ etiqueta(prestamo.estado) }}</td>
                   <td>{{ formatearFecha(prestamo.fechaDevolucionPrevista) }}</td>
                 </tr>

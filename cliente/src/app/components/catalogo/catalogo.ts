@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { CatalogoService } from '../../services/catalogo.service';
@@ -78,9 +78,9 @@ import { ETIQUETA_ESTADO, Unidad } from '../../models/unidad';
         @if (prestamos.solicitando()) {
           <p>Enviando solicitud…</p>
         } @else if (prestamos.pendienteDeAutorizacion()) {
-          <p>Tu solicitud de {{ unidadSolicitada() }} espera la autorización del auxiliar. Fecha de devolución prevista: {{ fecha(prestamos.solicitado()?.fechaDevolucionPrevista) }}.</p>
+          <p>Tu solicitud de {{ prestamos.unidadSolicitada() }} espera la autorización del auxiliar. Fecha de devolución prevista: {{ fecha(prestamos.solicitado()?.fechaDevolucionPrevista) }}.</p>
         } @else if (prestamos.solicitado()) {
-          <p>Solicitud de {{ unidadSolicitada() }} registrada. Devuelve la unidad antes del {{ fecha(prestamos.solicitado()?.fechaDevolucionPrevista) }}.</p>
+          <p>Solicitud de {{ prestamos.unidadSolicitada() }} registrada. Devuelve la unidad antes del {{ fecha(prestamos.solicitado()?.fechaDevolucionPrevista) }}.</p>
         }
       </div>
       <div role="alert">
@@ -190,14 +190,9 @@ export class Catalogo implements OnInit, OnDestroy {
     this.catalogo.detenerActualizacion();
   }
 
-  // Número de inventario de la unidad que la persona acaba de pedir: solo sirve para nombrarla en el aviso.
-  protected readonly unidadSolicitada = signal('');
-
   // El servicio decide si se puede; la pantalla solo le avisa qué unidad eligió la persona.
   solicitar(unidad: Unidad): void {
-    if (this.prestamos.solicitando()) return;   // ya hay una en curso: el servicio la ignoraría y el aviso nombraría otra unidad
-    this.unidadSolicitada.set(unidad.numeroInventario);
-    this.prestamos.solicitar(unidad.id);
+    this.prestamos.solicitar(unidad.id, unidad.numeroInventario);
   }
 
   // "2026-12-08" → "08/12/2026". Solo reordena el texto: no usa Date (la zona horaria podría mostrar otro día).

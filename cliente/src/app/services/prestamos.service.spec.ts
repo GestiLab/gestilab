@@ -29,7 +29,11 @@ describe('PrestamosService', () => {
   });
 
   // Falla si quedó alguna petición sin responder: ninguna prueba toca la red real.
-  afterEach(() => http.verify());
+  // Los números de inventario se piden aparte; las pruebas que no los miran los descartan aquí.
+  afterEach(() => {
+    http.match((r) => r.url.startsWith(`${environment.apiUrl}/unidades/`));
+    http.verify();
+  });
 
   const pedida = () => http.expectOne(url);
 
@@ -65,7 +69,9 @@ describe('PrestamosService', () => {
       servicio.solicitar(12);
       servicio.solicitar(12);
 
-      http.expectOne(url).flush(SOLICITADO, { status: 201, statusText: 'Created' });   // expectOne falla si hubo dos
+      const peticiones = http.match(url);
+      expect(peticiones.length).toBe(1);
+      peticiones[0].flush(SOLICITADO, { status: 201, statusText: 'Created' });
     });
   });
 
@@ -147,9 +153,26 @@ describe('PrestamosService', () => {
     const casos: [number, string, string][] = [
       [0, 'sin conexión', 'No hay conexión con el servicio de préstamos'],
       [403, 'sin permiso', 'No tienes permiso para solicitar unidades.'],
-      [503, 'servicio caído', 'El servicio de préstamos no está disponible'],
       [500, 'error inesperado', 'Error 500: Error inesperado. Por favor contacta al administrador.'],
     ];
+
+    it('con 503 muestra el mensaje del servicio, que dice cuál está caído', () => {
+      servicio.solicitar(12);
+      pedida().flush(
+        { status: 503, mensaje: 'El servicio de inventario no está disponible. Intenta más tarde.' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+
+      expect(servicio.errorSolicitud()).toBe('El servicio de inventario no está disponible. Intenta más tarde.');
+      expect(servicio.solicitando()).toBe(false);
+    });
+
+    it('con 503 sin mensaje (por ejemplo de un proxy) habla del servicio de préstamos', () => {
+      servicio.solicitar(12);
+      pedida().flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+      expect(servicio.errorSolicitud()).toBe('El servicio de préstamos no está disponible. Intenta más tarde.');
+    });
 
     it('un error sin mensaje del servicio sale en español, no en inglés', () => {
       servicio.solicitar(12);
@@ -197,6 +220,19 @@ describe('PrestamosService', () => {
       expect(servicio.misPrestamos()).toEqual([PENDIENTE, SOLICITADO]);
       expect(servicio.mostrarLista()).toBe(true);
       expect(servicio.sinPrestamos()).toBe(false);
+    });
+
+    it('pide a inventario el número de cada unidad una sola vez, aunque se repita o se recargue', () => {
+      const urlUnidad = `${environment.apiUrl}/unidades/12`;
+
+      servicio.cargarMisPrestamos();
+      pedida().flush([SOLICITADO, { ...SOLICITADO, id: 9 }]);
+      http.expectOne(urlUnidad).flush({ id: 12, numeroInventario: 'MULT-012' });
+      servicio.cargarMisPrestamos();
+      pedida().flush([SOLICITADO]);
+
+      http.expectNone(urlUnidad);
+      expect(servicio.numerosDeUnidad()[12]).toBe('MULT-012');
     });
 
     it('con la lista vacía lo indica y no muestra tabla', () => {
