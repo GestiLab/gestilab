@@ -1,106 +1,61 @@
 # GestiLab en Kubernetes
 
-Despliegue del backend en un clúster Kubernetes local con [kind](https://kind.sigs.k8s.io/) (SCRUM-41,
-parte 1 de 2). Levanta la infraestructura y los dos servicios tal como están en `main`. La parte 2 (SCRUM-42)
-suma la seguridad con token, el consumo del evento en inventario y el acceso desde el cliente publicado.
+Despliegue completo del backend en Kubernetes local con [kind](https://kind.sigs.k8s.io/) (SCRUM-41 + SCRUM-42): bases de datos, Keycloak con seguridad de roles, RabbitMQ con eventos, SeaweedFS 4.05 y CORS para el cliente publicado.
 
-## Qué levanta
+## Qué levanta (espacio de nombres `gestilab`)
 
-Todo queda en el espacio de nombres `gestilab`.
+| Pieza | Imagen | Puertos en clúster |
+|---|---|---|
+| `postgres-inventario` | `postgres:16-alpine` | `5432` |
+| `postgres-prestamos` | `postgres:16-alpine` | `5432` |
+| `keycloak` | `quay.io/keycloak/keycloak:26.0.8` | `8080`, `9000` (`/health/ready`) |
+| `rabbitmq` | `rabbitmq:3.13-management-alpine` | `5672`, `15672` |
+| `seaweedfs` + `crear-bucket-fotos` | `chrislusf/seaweedfs:4.05` | `8333` (S3, bucket `gestilab-fotos`) |
+| `inventario-service` | `gestilab/inventario-service:local` | `8080` (API), `8081` (`/salud`) |
+| `prestamos-service` | `gestilab/prestamos-service:local` | `8090` (API), `8091` (`/salud`) |
 
-| Pieza | Imagen | Tipo | Puertos dentro del clúster |
-|---|---|---|---|
-| `postgres-inventario` | `postgres:16-alpine` | StatefulSet con volumen de 1 GiB | 5432 |
-| `postgres-prestamos` | `postgres:16-alpine` | StatefulSet con volumen de 1 GiB | 5432 |
-| `keycloak` | `quay.io/keycloak/keycloak:26.0.8` | Deployment, realm importado desde `keycloak/gestilab-realm.json` | 8080 |
-| `rabbitmq` | `rabbitmq:3.13-management-alpine` | Deployment (los eventos pendientes viven en la base de préstamos) | 5672, 15672 |
-| `seaweedfs` | `chrislusf/seaweedfs:4.05` | StatefulSet con volumen de 2 GiB, pasarela S3 | 8333 (S3) |
-| `crear-bucket-fotos` | `chrislusf/seaweedfs:4.05` | Job que crea el bucket `gestilab-fotos` | |
-| `inventario-service` | `gestilab/inventario-service:local` | Deployment, imagen de su `Dockerfile` | 8080 (API), 8081 (`/salud`) |
-| `prestamos-service` | `gestilab/prestamos-service:local` | Deployment, imagen de su `Dockerfile` | 8090 (API), 8091 (`/salud`) |
+## Variables de seguridad, evento y CORS
 
-Cada servicio espera a sus dependencias antes de arrancar y tiene sondas sobre `/salud`. La configuración va en
-un ConfigMap por servicio (las mismas variables que leen sus `application.properties`) y las credenciales en el
-Secret `gestilab-credenciales`.
+- `KEYCLOAK_ISSUER_URI` (por defecto `http://localhost:8180/realms/gestilab`) y `KEYCLOAK_JWK_SET_URI` (`http://keycloak:8080/realms/gestilab/protocol/openid-connect/certs`): los servicios validan el emisor del navegador/guion descargando las claves por la red interna del clúster.
+- `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER` y `RABBITMQ_PASSWORD` en ambos servicios.
+- `GESTILAB_CORS_ORIGINS`: por defecto `http://localhost:4200,https://gestilab-tedesoft3.pages.dev`.
 
-## Requisitos
+## Desplegar y comprobar
 
-- Docker Desktop encendido, con al menos 6 GB de memoria asignada. El clúster completo usa unos 2,3 GB.
-- `kind` (`brew install kind`) y `kubectl`.
-- `curl` y `jq` para el guion de comprobación.
-- En Windows, los guiones se ejecutan desde WSL o Git Bash.
-
-## Desplegar
+Requisitos: Docker Desktop (al menos 6 GB de RAM), `kind`, `kubectl`, `curl`, `jq` y Git Bash / WSL en Windows.
 
 ```bash
 ./k8s/desplegar.sh
-```
-
-Crea el clúster `gestilab` si no existe, construye las dos imágenes, las carga en el clúster, aplica los
-manifiestos y espera a que todo quede listo. La primera vez tarda unos 2 minutos, más la construcción de las
-imágenes. Se puede repetir: lo que ya existe no se duplica y los servicios se reinician con la imagen nueva.
-Con `SIN_IMAGENES=1` no reconstruye las imágenes.
-
-Los manifiestos se aplican con kustomize (`kubectl apply -k k8s/`). El ConfigMap del realm lo crea el guion,
-porque kustomize no lee archivos fuera de `k8s/` y el realm tiene una sola fuente: `keycloak/gestilab-realm.json`.
-
-## Comprobar
-
-```bash
 ./k8s/comprobar.sh
 ```
 
-Recorre nueve pasos contra el clúster y termina con error en el primero que falle, diciendo cuál:
+`./k8s/comprobar.sh` verifica salud, emisión de tokens, respuestas `401` y `403`, CORS, catálogo, solicitud, entrega y devolución con fotos byte a byte, y sincronización por evento (`PRESTADA` y `DISPONIBLE` en `< 5 s`).
 
-1. El clúster y el espacio de nombres existen.
-2. Todas las piezas están listas y el bucket está creado.
-3. Abre `port-forward` a inventario (18080), préstamos (18090) y Keycloak (18180).
-4. Keycloak importó el realm `gestilab`.
-5. El catálogo trae los datos sembrados (120 unidades).
-6. Solicita una unidad disponible de un tipo sin autorización previa.
-7. La entrega con foto y la foto recuperada idéntica, byte a byte, desde SeaweedFS.
-8. La devolución con foto y su recuperación.
-9. El exchange `gestilab.unidades.eventos` existe en RabbitMQ.
+## Acceso externo (`port-forward` y cliente publicado SCRUM-29)
 
-## Usar la API
-
+### Acceso local (compatible con `localhost:4200`, `verificar_tokens.py` y medición `SCRUM-27`)
 ```bash
 kubectl --context kind-gestilab -n gestilab port-forward service/inventario-service 8080:8080
 kubectl --context kind-gestilab -n gestilab port-forward service/prestamos-service 8090:8090
+kubectl --context kind-gestilab -n gestilab port-forward service/keycloak 8180:8080
 ```
+Con estos tres `port-forward` activos puedes ejecutar `python3 keycloak/verificar_tokens.py` y la medición de seguridad (`SCRUM-27`) directamente contra el clúster.
 
-Con eso, las rutas de los README de cada servicio funcionan igual que en local. Keycloak y RabbitMQ se alcanzan
-de la misma forma (`service/keycloak 8180:8080`, `service/rabbitmq 15672:15672`).
+### Conectar el cliente publicado en Cloudflare Pages (`https://gestilab-tedesoft3.pages.dev`)
+1. Con los tres `port-forward` arriba activos, expón cada puerto por HTTPS (por ejemplo con Cloudflare Tunnel: `cloudflared tunnel --url http://localhost:8080`, otro para `8090` y otro para `8180`).
+2. Redespliega los servicios en `kind` pasando la URL HTTPS pública de Keycloak para que el `iss` del token coincida:
+   ```bash
+   SIN_IMAGENES=1 KEYCLOAK_ISSUER_URI="https://<tu-keycloak-https>/realms/gestilab" ./k8s/desplegar.sh
+   ```
+3. En GitHub (*Settings -> Secrets and variables -> Actions -> Variables*), configura `GESTILAB_INVENTARIO_API_URL`, `GESTILAB_PRESTAMOS_API_URL` y `GESTILAB_KEYCLOAK_ISSUER` con esas tres URLs HTTPS y ejecuta el workflow `Despliegue Cliente Angular - Cloudflare Pages`.
 
 ## Borrar
 
 ```bash
-kubectl --context kind-gestilab delete -k k8s/   # la aplicación y sus datos
-kind delete cluster --name gestilab               # el clúster completo
+kubectl --context kind-gestilab delete -k k8s/
+kind delete cluster --name gestilab
 ```
 
 ## Credenciales
 
-`k8s/valores-de-prueba.env` tiene credenciales de prueba para este clúster local y nada más. Para cualquier otro
-entorno se reemplaza por un archivo propio que no se versiona.
-
-## Lo que todavía no hace (parte 2, SCRUM-42)
-
-- Los servicios no validan el token: la seguridad llega con SCRUM-20.
-- Inventario no consume el evento (SCRUM-21): los eventos quedan pendientes en el buzón de préstamos y
-  RabbitMQ los devuelve porque no hay cola enlazada. Mientras tanto, `prestamos-service` registra cada 5 s un
-  aviso `Returned message but no callback available`, y el catálogo sigue mostrando la unidad como disponible.
-- No hay acceso externo fijo (Ingress) ni orígenes de CORS para el cliente publicado (SCRUM-29).
-- El emisor de los tokens de Keycloak depende de por dónde se llame (`port-forward` o dentro del clúster): se
-  ajusta en la parte 2 junto con la seguridad.
-
-## Problemas conocidos y por qué
-
-- **Fotos sin envoltura `aws-chunked`.** Por defecto el SDK de AWS sube con esa codificación (trozos firmados y un
-  checksum al final) y SeaweedFS 3.97 la guardaba tal cual: la foto recuperada no era la imagen. Hay dos
-  defensas: `prestamos-service` ya sube la foto sin esa envoltura y se usa SeaweedFS 4.05, que además la
-  entiende (decisión D-15 de la bitácora).
-- **RabbitMQ con sonda de puerto.** `rabbitmq-diagnostics` corre como root; si se adelanta al servidor, crea la
-  cookie de Erlang con dueño root y RabbitMQ no arranca.
-- **El exchange aparece unos segundos después.** `prestamos-service` lo declara al abrir la conexión, en el
-  primer ciclo del buzón de eventos (cada 5 s), no al arrancar.
+`k8s/valores-de-prueba.env` contiene únicamente credenciales de prueba para este clúster local.
