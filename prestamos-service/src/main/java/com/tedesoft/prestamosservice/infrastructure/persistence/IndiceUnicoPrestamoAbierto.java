@@ -4,6 +4,7 @@ import com.tedesoft.prestamosservice.domain.entities.EstadoPrestamo;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -36,11 +37,20 @@ public class IndiceUnicoPrestamoAbierto {
     }
 
     static String sql() {
-        String estados = EstadoPrestamo.activos().stream()
+        return "CREATE UNIQUE INDEX " + NOMBRE
+                + " ON prestamo (unidad_id) WHERE estado IN (" + estadosActivos() + ")";
+    }
+
+    /** Consulta para encontrar las unidades que impiden crear el índice. */
+    static String sqlDuplicados() {
+        return "SELECT unidad_id, COUNT(*) FROM prestamo WHERE estado IN (" + estadosActivos() + ")"
+                + " GROUP BY unidad_id HAVING COUNT(*) > 1";
+    }
+
+    private static String estadosActivos() {
+        return EstadoPrestamo.activos().stream()
                 .map(e -> "'" + e.name() + "'")
                 .collect(Collectors.joining(", "));
-        return "CREATE UNIQUE INDEX " + NOMBRE
-                + " ON prestamo (unidad_id) WHERE estado IN (" + estados + ")";
     }
 
     /**
@@ -67,11 +77,17 @@ public class IndiceUnicoPrestamoAbierto {
             return;
         }
 
-        transaccion.executeWithoutResult(estado -> {
-            jdbc.execute(sqlActualizarCheck());
-            jdbc.execute(sqlEliminar());
-            jdbc.execute(sql());
-        });
+        try {
+            transaccion.executeWithoutResult(estado -> {
+                jdbc.execute(sqlActualizarCheck());
+                jdbc.execute(sqlEliminar());
+                jdbc.execute(sql());
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw new IllegalStateException("No se pudo crear el índice " + NOMBRE
+                    + ": los datos actuales no lo cumplen y el servicio no arranca. Busque las unidades con más de"
+                    + " un préstamo abierto, corríjalas y reinicie: " + sqlDuplicados(), e);
+        }
         log.info("Restricción de estados e índice único de préstamos abiertos listos: {}", NOMBRE);
     }
 }

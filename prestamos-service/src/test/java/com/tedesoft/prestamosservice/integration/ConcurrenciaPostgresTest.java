@@ -287,7 +287,9 @@ class ConcurrenciaPostgresTest {
             dao.saveAndFlush(Prestamo.solicitar(14L, 2L, "luis", 7, hoy, true));
 
             assertThatThrownBy(indice::migrar)
-                    .isInstanceOf(DataIntegrityViolationException.class);
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("HAVING COUNT(*) > 1")
+                    .hasCauseInstanceOf(DataIntegrityViolationException.class);
             String definicion = jdbc.queryForObject(
                     "SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_prestamo_unidad_abierto'",
                     String.class);
