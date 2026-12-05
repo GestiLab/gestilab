@@ -176,6 +176,21 @@ class TipoEquipoControllerTest {
     }
 
     @Test
+    @DisplayName("SCRUM-37 CA-6: una duración con decimales responde 400 señalando el campo")
+    void duracionConDecimales() throws Exception {
+        mockMvc.perform(post(RUTA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nombre": "Fuente", "duracionMaximaDias": 1.5, "requiereAutorizacion": false}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("Datos de entrada inválidos"))
+                .andExpect(jsonPath("$.errores.duracionMaximaDias").value("El valor no tiene el formato esperado"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
     @DisplayName("un JSON malformado responde 400 con el mensaje del catálogo y sin 'errores'")
     void jsonMalformado() throws Exception {
         mockMvc.perform(post(RUTA)

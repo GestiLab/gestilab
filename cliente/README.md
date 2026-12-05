@@ -53,22 +53,19 @@ otros orígenes. Los endpoints conservan sus requisitos de autenticación y rol.
 - **Alojamiento:** archivos estáticos en `dist/cliente/browser`, sin contenedor ni proxy.
   Las rutas internas de Angular (`/catalogo`, `/retrasos`) devuelven `index.html`.
 
-### Publicación manual
+### Publicación desde GitHub Actions
 
-Dentro de `cliente/`:
+El workflow `.github/workflows/deploy-cliente.yml` publica los cambios de cliente integrados en `main`.
+Para iniciarlo manualmente desde Actions, selecciona `main`. El job solo se ejecuta sobre esa rama.
 
-```bash
-npm ci
-npm run build
-npx wrangler login
-npx wrangler pages deploy dist/cliente/browser --project-name=gestilab-tedesoft3 --branch=main
-```
-
-### Despliegue automático (GitHub Actions)
-
-El workflow `.github/workflows/deploy-cliente.yml` publica en cada push a `main`.
 Requiere en el repositorio de GitHub:
 
 - **Secretos:** `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
-- **Variables (opcionales para backend externo):** `GESTILAB_INVENTARIO_API_URL`,
-  `GESTILAB_PRESTAMOS_API_URL` y `GESTILAB_KEYCLOAK_ISSUER`.
+- **Variables obligatorias:** `GESTILAB_INVENTARIO_API_URL`, `GESTILAB_PRESTAMOS_API_URL` y
+  `GESTILAB_KEYCLOAK_ISSUER`. Usa las URL públicas de SCRUM-42 con HTTPS, un nombre de dominio
+  y las rutas base `/api/v1/inventario-service`, `/api/v1/prestamos-service` y `/realms/gestilab`.
+
+Para comprobar la validación sin publicar, ejecuta
+`node --test scripts/configurar-entorno-produccion.test.mjs` desde `cliente/`.
+`npm start` sigue usando el entorno de desarrollo. El archivo de producción versionado lleva
+marcadores de ejemplo para que las comprobaciones ordinarias de Angular puedan compilar sin las variables.
