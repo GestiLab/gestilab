@@ -1,10 +1,16 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { OAuthService } from 'angular-oauth2-oidc';
 import { Catalogo } from './catalogo';
+import { AuthService } from '../../auth/auth-service';
+import { OAuthFalso, fabricarToken } from '../../auth/oauth-falso';
+import { PrestamosService } from '../../services/prestamos.service';
 import { CatalogoService } from '../../services/catalogo.service';
 import { environment } from '../../../environments/environment';
 import { PaginaUnidades, TipoEquipo, Unidad } from '../../models/unidad';
+import { Prestamo } from '../../models/prestamo';
 
 // Datos de ejemplo: ninguna prueba toca la API real.
 const TIPOS: TipoEquipo[] = [
@@ -28,6 +34,7 @@ function pagina(numero: number, total = 120, cuantas = 20): PaginaUnidades {
 describe('Catalogo (pantalla)', () => {
   let fixture: ComponentFixture<Catalogo>;
   let http: HttpTestingController;
+  let oauth: OAuthFalso;
   const urlUnidades = `${environment.apiUrl}/unidades`;
   const urlTipos = `${environment.apiUrl}/tipos-equipo`;
 
@@ -69,10 +76,22 @@ describe('Catalogo (pantalla)', () => {
     await pintar();
   }
 
+  // Inicia sesión con los roles indicados antes de abrir la pantalla (sin Keycloak real).
+  async function conSesion(roles: string[]) {
+    oauth.token = fabricarToken({ preferred_username: 'persona.prueba', realm_access: { roles } });
+    await TestBed.inject(AuthService).iniciar();
+  }
+
   beforeEach(() => {
+    oauth = new OAuthFalso();
     TestBed.configureTestingModule({
       imports: [Catalogo],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        { provide: OAuthService, useValue: oauth },
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -340,5 +359,173 @@ describe('Catalogo (pantalla)', () => {
 
     fixture.destroy();                        // la persona cambia de pantalla
     expect(apagar.mock.calls.length).toBe(antes + 1);
+  });
+
+  // ── Solicitar una unidad (SCRUM-35) ──────────────────────────
+  describe('solicitar', () => {
+    const urlPrestamos = `${environment.prestamosApiUrl}/prestamos`;
+    const PRESTADA: Unidad = { ...unidades(1, 99)[0], estado: 'PRESTADA' };
+    const SOLICITADO: Prestamo = {
+      id: 7, unidadId: 1, tipoId: 2, solicitanteId: 'sub-ana', estado: 'SOLICITADO',
+      duracionAplicadaDias: 7, fechaSolicitud: '2026-12-01', fechaDevolucionPrevista: '2026-12-08',
+    };
+    // Todo el texto de las regiones de alerta (la del catálogo y la de la solicitud).
+    const alertas = () =>
+      Array.from(html().querySelectorAll('[role="alert"]')).map((e) => e.textContent).join(' ');
+    const botonesSolicitar = () =>
+      Array.from(html().querySelectorAll('button')).filter((b) => b.textContent?.includes('Solicitar'));
+
+    it('SCRUM-35 CA-1: el usuario ve un botón Solicitar en cada unidad disponible y ninguno en las demás', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 3, content: [...unidades(2), PRESTADA] });
+
+      expect(botonesSolicitar().length).toBe(2);
+      expect(filas()[2].querySelector('button')).toBeNull();
+      expect(html().querySelectorAll('th[scope="col"]').length).toBe(4);
+    });
+
+    it('accesibilidad: cada botón dice a qué unidad se refiere', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      expect(botonesSolicitar()[0].getAttribute('aria-label')).toBe('Solicitar MULT-001');
+    });
+
+    it('el auxiliar no ve botones de solicitar (el servicio le respondería 403)', async () => {
+      await conSesion(['auxiliar']);
+      await abrirPantalla();
+
+      expect(botonesSolicitar().length).toBe(0);
+      expect(html().querySelectorAll('th[scope="col"]').length).toBe(3);
+    });
+
+    it('sin sesión tampoco hay botones', async () => {
+      await abrirPantalla();
+
+      expect(botonesSolicitar().length).toBe(0);
+    });
+
+    it('SCRUM-35 CA-1: al pulsar Solicitar manda la unidad y muestra la fecha de devolución que respondió el servicio', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      botonesSolicitar()[0].click();
+      const peticion = http.expectOne(urlPrestamos);
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.body).toEqual({ unidadId: 1 });
+      peticion.flush(SOLICITADO, { status: 201, statusText: 'Created' });
+      await pintar();
+
+      expect(html().textContent).toContain('Solicitud de MULT-001 registrada');
+      expect(html().textContent).toContain('08/12/2026');
+    });
+
+    it('mientras se envía, avisa y marca los botones como no disponibles sin quitarles el foco', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 2, content: unidades(2) });
+
+      botonesSolicitar()[0].click();
+      await pintar();
+
+      expect(html().textContent).toContain('Enviando solicitud');
+      expect(botonesSolicitar().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+      http.expectOne(urlPrestamos).flush(SOLICITADO, { status: 201, statusText: 'Created' });
+    });
+
+    it('si se pulsa otra unidad mientras hay una solicitud en curso, se manda una sola y el aviso nombra la primera', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 2, content: unidades(2) });
+
+      botonesSolicitar()[0].click();
+      botonesSolicitar()[1].click();           // el servicio la ignora: ya hay una en curso
+      const peticion = http.expectOne(urlPrestamos);   // falla si salieron dos
+      expect(peticion.request.body).toEqual({ unidadId: 1 });
+      peticion.flush(SOLICITADO, { status: 201, statusText: 'Created' });
+      await pintar();
+
+      expect(html().textContent).toContain('Solicitud de MULT-001 registrada');
+      expect(html().textContent).not.toContain('MULT-002 registrada');
+    });
+
+    it('accesibilidad: el botón pulsado no pierde el foco mientras se envía', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      const pulsado = botonesSolicitar()[0];
+      pulsado.focus();
+      pulsado.click();
+      await pintar();
+
+      expect(document.activeElement).toBe(pulsado);
+      http.expectOne(urlPrestamos).flush(SOLICITADO, { status: 201, statusText: 'Created' });
+    });
+
+    it('SCRUM-35 CA-2: si el servicio responde 409 muestra su mensaje y la lista del catálogo no cambia', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 2, content: unidades(2) });
+
+      botonesSolicitar()[0].click();
+      http.expectOne(urlPrestamos).flush(
+        { status: 409, mensaje: 'Se alcanzó el tope de 3 unidades prestadas a la vez. Devuelve una para solicitar otra.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await pintar();
+
+      expect(alertas()).toContain('Se alcanzó el tope de 3 unidades');
+      expect(html().textContent).not.toContain('Solicitud de');
+      expect(filas().length).toBe(2);
+    });
+
+    it('SCRUM-35 CA-3: si queda pendiente de autorización, el aviso lo dice con la fecha prevista', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      botonesSolicitar()[0].click();
+      http.expectOne(urlPrestamos).flush(
+        { ...SOLICITADO, estado: 'PENDIENTE_AUTORIZACION', fechaDevolucionPrevista: '2026-12-04' },
+        { status: 201, statusText: 'Created' },
+      );
+      await pintar();
+
+      expect(html().textContent).toContain('Tu solicitud de MULT-001 espera la autorización del auxiliar');
+      expect(html().textContent).toContain('04/12/2026');
+      expect(html().textContent).not.toContain('Solicitud de');
+    });
+
+    it('SCRUM-35 CA-5: si el servicio no responde, muestra un mensaje legible', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      botonesSolicitar()[0].click();
+      http.expectOne(urlPrestamos).error(new ProgressEvent('error'));
+      await pintar();
+
+      expect(alertas()).toContain('No hay conexión con el servicio de préstamos');
+    });
+
+    it('si se sale y se vuelve antes de la respuesta, el aviso sigue nombrando la unidad', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+      botonesSolicitar()[0].click();
+      const peticion = http.expectOne(urlPrestamos);
+
+      fixture.destroy();                                       // la persona se va a otra pantalla
+      await abrirPantalla();                                   // y vuelve antes de que responda
+      peticion.flush(SOLICITADO, { status: 201, statusText: 'Created' });
+      await pintar();
+
+      expect(html().textContent).toContain('Solicitud de MULT-001 registrada');
+    });
+
+    it('al volver a la pantalla no queda la confirmación de una solicitud anterior', async () => {
+      await conSesion(['usuario']);
+      const prestamos = TestBed.inject(PrestamosService);
+      prestamos.solicitar(1);
+      http.expectOne(urlPrestamos).flush(SOLICITADO, { status: 201, statusText: 'Created' });
+
+      await abrirPantalla();
+
+      expect(html().textContent).not.toContain('Solicitud de');
+    });
   });
 });
