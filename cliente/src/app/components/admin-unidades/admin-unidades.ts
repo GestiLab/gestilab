@@ -18,6 +18,8 @@ import { EtiquetaUnidad, aspectoDeEstado } from '../etiqueta-unidad/etiqueta-uni
     .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
     .filtros label { display: flex; align-items: center; gap: var(--s-3); white-space: nowrap; }
     .filtros select { margin: 0; width: auto; min-width: 11rem; max-width: 100%; }
+    /* Como en el catálogo: en pantallas anchas las píldoras pasan a otra línea en vez de quedar cortadas. */
+    @media (min-width: 600px) { .barra .pildoras { flex-wrap: wrap; overflow: visible; } }
     .rotulo-pildoras { margin: 0 0 var(--s-1); font-size: var(--t-xs); font-weight: 650; color: var(--c-tinta-suave); }
 
     .unidades { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; transition: opacity var(--mov); }

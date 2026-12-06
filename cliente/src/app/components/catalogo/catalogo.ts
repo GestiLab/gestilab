@@ -342,7 +342,10 @@ export class Catalogo implements OnInit, OnDestroy {
         filter((texto) => texto !== this.catalogo.busqueda()),
         takeUntilDestroyed(),
       )
-      .subscribe((texto) => this.catalogo.buscar(texto));
+      .subscribe((texto) => {
+        this.prestamos.limpiarSolicitud();                    // la persona ya pasó a otra búsqueda
+        this.catalogo.buscar(texto);
+      });
   }
 
   ngOnInit(): void {
@@ -371,11 +374,13 @@ export class Catalogo implements OnInit, OnDestroy {
   elegirEstado(estado: EstadoUnidad | null): void {
     if (estado === this.catalogo.estado()) return;
     if (estado !== null && !this.estadosOfrecidos().includes(estado)) return;   // defensa extra: este rol no puede pedirlo
+    this.prestamos.limpiarSolicitud();                        // la confirmación de una solicitud vieja no sigue a otro filtro
     this.catalogo.cambiarEstado(estado);
   }
 
   elegirTipo(tipoId: number | null): void {
     if (tipoId === this.catalogo.tipoId()) return;
+    this.prestamos.limpiarSolicitud();
     this.catalogo.cambiarTipo(tipoId);
   }
 
@@ -384,6 +389,7 @@ export class Catalogo implements OnInit, OnDestroy {
     const caja = this.cajaBusqueda()?.nativeElement;
     if (caja) caja.value = '';
     this.texto$.next('');                                     // cancela una búsqueda que estuviera esperando la pausa
+    this.prestamos.limpiarSolicitud();
     this.catalogo.quitarFiltros();
   }
 }

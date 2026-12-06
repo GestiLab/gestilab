@@ -782,6 +782,82 @@ describe('Catalogo (pantalla)', () => {
       expect(html().textContent).toContain('08/12/2026');
     });
 
+    // La confirmación de una solicitud es de la lista que se estaba mirando: al pasar a otro filtro o
+    // búsqueda deja de tener sentido y no debe quedarse pegada arriba.
+    describe('la confirmación no sobrevive a un cambio de filtros', () => {
+      const CONFIRMACION = 'Solicitud de MULT-001 registrada';
+
+      async function conSolicitudRegistrada() {
+        await conSesion(['usuario']);
+        await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+        botonesSolicitar()[0].click();
+        http.expectOne(urlPrestamos).flush(SOLICITADO, { status: 201, statusText: 'Created' });
+        await pintar();
+        expect(html().textContent).toContain(CONFIRMACION);   // punto de partida
+      }
+
+      it('al elegir otro estado', async () => {
+        await conSolicitudRegistrada();
+
+        pildora('Estado', 'Prestados').click();
+        peticionUnidades().flush(pagina(0));
+        await pintar();
+
+        expect(html().textContent).not.toContain(CONFIRMACION);
+      });
+
+      it('al elegir otro tipo', async () => {
+        await conSolicitudRegistrada();
+
+        pildora('Tipo de equipo', 'Osciloscopio').click();
+        peticionUnidades().flush(pagina(0));
+        await pintar();
+
+        expect(html().textContent).not.toContain(CONFIRMACION);
+      });
+
+      it('al buscar por nombre', async () => {
+        await conSolicitudRegistrada();
+
+        vi.useFakeTimers();
+        const caja = html().querySelector('input[type=search]') as HTMLInputElement;
+        caja.value = 'multi';
+        caja.dispatchEvent(new Event('input'));
+        vi.advanceTimersByTime(300);
+        peticionUnidades().flush(pagina(0));
+        vi.useRealTimers();
+        await pintar();
+
+        expect(html().textContent).not.toContain(CONFIRMACION);
+      });
+
+      it('al pulsar Quitar filtros', async () => {
+        await conSolicitudRegistrada();
+        pildora('Estado', 'Prestados').click();           // este cambio ya la quita; se vuelve a solicitar abajo
+        peticionUnidades().flush(pagina(0));
+        await pintar();
+        botonesSolicitar()[0].click();
+        http.expectOne(urlPrestamos).flush(SOLICITADO, { status: 201, statusText: 'Created' });
+        await pintar();
+        expect(html().textContent).toContain(CONFIRMACION);
+
+        boton('Quitar filtros').click();
+        peticionUnidades().flush(pagina(0));
+        await pintar();
+
+        expect(html().textContent).not.toContain(CONFIRMACION);
+      });
+
+      it('pulsar la píldora que ya está activa no la quita (no cambió nada)', async () => {
+        await conSolicitudRegistrada();
+
+        pildora('Estado', 'Todos').click();                // ya estaba activa: no hay petición
+
+        await pintar();
+        expect(html().textContent).toContain(CONFIRMACION);
+      });
+    });
+
     it('mientras se envía, avisa y marca los botones como no disponibles sin quitarles el foco', async () => {
       await conSesion(['usuario']);
       await abrirPantalla({ number: 0, totalElements: 2, content: unidades(2) });

@@ -140,6 +140,10 @@ h3 { font-size: var(--t-lg); }
 p { margin: 0 0 var(--s-3); }
 a { color: var(--c-marca); text-underline-offset: 3px; }
 :focus-visible { outline: none; box-shadow: var(--anillo-foco); border-radius: var(--r-sm); }
+/* Modo de alto contraste (Windows): el navegador elimina las sombras, así que el anillo de foco pasa a contorno. */
+@media (forced-colors: active) {
+  :focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+}
 
 /* Solo para lectores de pantalla */
 .solo-lector {
@@ -283,7 +287,9 @@ button.pildora .icono { width: 1.1em; height: 1.1em; }
 /* ---------- Pantallas de administración: lista con panel de formulario al lado ---------- */
 .disposicion { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); align-items: start; }
 .zona-lista { min-width: 0; }
-@media (min-width: 960px) {
+/* El panel de 24 rem solo cabe al lado de la lista cuando esta conserva unos 400 px: el lateral (272 px)
+   y el relleno de <main> ya consumen ~370 px, de ahí el punto de corte. Por debajo, el formulario va arriba. */
+@media (min-width: 1200px) {
   .disposicion.con-panel { grid-template-columns: minmax(0, 1fr) 24rem; }
   .disposicion.con-panel .panel { grid-column: 2; grid-row: 1; position: sticky; top: var(--s-4); }
   .disposicion.con-panel .zona-lista { grid-column: 1; grid-row: 1; }
