@@ -280,19 +280,40 @@ def medir_rutas_del_auxiliar(informe, tu, ids):
                     + tabla(["Grupo", "Servicio", "Petición", "Esperado", "Obtenido", "OK"], filas))
 
 
-def medir_prestamo_ajeno(informe, ajeno, ids):
+def ids_de(respuesta):
+    """Ids de un listado, sea una lista o una página con `content`."""
+    cuerpo = respuesta.json()
+    elementos = cuerpo.get("content", []) if isinstance(cuerpo, dict) else cuerpo
+    return {e.get("id") for e in (elementos or []) if isinstance(e, dict)}
+
+
+def medir_prestamo_ajeno(informe, tu, ajeno, ids):
     """CA-2: un préstamo de otra persona y uno que no existe deben dar exactamente el mismo 403."""
+    existe = ids["prestamo"] is not None
+    propio = pedir("prestamos", "GET", f"/prestamos/{ids['prestamo'] or 0}", tu)
     ajeno_r = pedir("prestamos", "GET", f"/prestamos/{ids['prestamo'] or 0}", ajeno)
     inexistente = pedir("prestamos", "GET", "/prestamos/999999999", ajeno)
+    listado = pedir("prestamos", "GET", "/prestamos?size=100", ajeno)
     a, b = ajeno_r.json() or {}, inexistente.json() or {}
     misma = ({k: a.get(k) for k in ("status", "error", "mensaje")} == {k: b.get(k) for k in ("status", "error", "mensaje")})
-    ok = error_comun_sin_datos(ajeno_r, 403) and error_comun_sin_datos(inexistente, 403) and misma
-    informe.criterio("CA-2", ok, "el préstamo ajeno y el inexistente dan el mismo 403" if ok
-                     else f"ajeno={ajeno_r.estado}, inexistente={inexistente.estado}, mismo cuerpo={misma}")
+    sin_fuga = listado.estado == 200 and ids["prestamo"] not in ids_de(listado)
+    ok = (existe and propio.estado == 200 and error_comun_sin_datos(ajeno_r, 403)
+          and error_comun_sin_datos(inexistente, 403) and misma and sin_fuga)
+    if ok:
+        detalle = "el préstamo ajeno y el inexistente dan el mismo 403, y el listado de otra persona no lo incluye"
+    elif not existe or propio.estado != 200:
+        detalle = "no se pudo comprobar: el préstamo de prueba no existe o su dueño no lo ve (200)"
+    else:
+        detalle = (f"ajeno={ajeno_r.estado}, inexistente={inexistente.estado}, mismo cuerpo={misma}, "
+                   f"listado de otra persona={listado.estado}, sin fuga en el listado={sin_fuga}")
+    informe.criterio("CA-2", ok, detalle)
     informe.seccion("## Préstamo ajeno (CA-2)\n\n" + tabla(
-        ["Petición con token de otra persona", "Obtenido", "Mensaje"],
-        [("GET /prestamos/{id de otra persona}", ajeno_r.estado, a.get("mensaje")),
-         ("GET /prestamos/999999999 (no existe)", inexistente.estado, b.get("mensaje"))])
+        ["Petición", "Obtenido", "Mensaje"],
+        [("GET /prestamos/{id} con el token de su dueño (control)", propio.estado, "-"),
+         ("GET /prestamos/{id de otra persona}", ajeno_r.estado, a.get("mensaje")),
+         ("GET /prestamos/999999999 (no existe)", inexistente.estado, b.get("mensaje")),
+         ("GET /prestamos con el token de otra persona", listado.estado,
+          "no incluye el préstamo ajeno" if sin_fuga else "INCLUYE el préstamo ajeno o no respondió 200")])
         + f"\nMismo `status`, `error` y `mensaje` en los dos casos: **{'sí' if misma else 'NO'}**. "
           "Si fueran distintos, la persona podría averiguar qué préstamos existen.\n")
 
@@ -302,6 +323,7 @@ def medir_sin_token(informe, ids):
     tipo, unidad, prestamo = ids["tipo"] or 0, ids["unidad"] or 0, ids["prestamo"] or 0
     rutas = [
         ("inventario", "GET", "/unidades"), ("inventario", "GET", "/tipos-equipo"),
+        ("inventario", "GET", f"/unidades/{unidad}"), ("inventario", "GET", f"/tipos-equipo/{tipo}"),
         ("inventario", "POST", "/tipos-equipo"), ("inventario", "POST", "/unidades"),
         ("inventario", "PUT", f"/tipos-equipo/{tipo}"), ("inventario", "PUT", f"/unidades/{unidad}"),
         ("prestamos", "GET", "/prestamos"), ("prestamos", "POST", "/prestamos"),
@@ -384,13 +406,32 @@ def medir_complementarias(informe, tu, ta, ids):
     filas, fallos = [], 0
     for servicio, metodo, ruta in variantes:
         r = pedir(servicio, metodo, ruta, tu, contar=False)
-        bien = r.estado >= 400
+        bien = 400 <= r.estado < 500
         fallos += not bien
         filas.append(("usuario", f"{metodo} {ruta}", "4xx", r.estado, "sí" if bien else "NO"))
-    informe.criterio("EXTRA-3", fallos == 0, f"{len(filas) - fallos} de {len(filas)} variantes de ruta no dieron una respuesta exitosa")
+    informe.criterio("EXTRA-3", fallos == 0, f"{len(filas) - fallos} de {len(filas)} variantes de ruta dieron un error 4xx")
     informe.seccion("## Complementaria 3 · Variantes de ruta\n\nUna barra final o una mayúscula distinta no debe abrir una ruta "
                     "del auxiliar al usuario. Basta con que no responda con éxito.\n\n"
                     + tabla(["Token", "Petición", "Esperado", "Obtenido", "OK"], filas))
+
+    # EXTRA-4: lo que sí se permite sigue funcionando (una regla de más que negara al auxiliar no se vería en las demás)
+    tipo, unidad = ids["tipo"] or 0, ids["unidad"] or 0
+    cuerpo_unidad = {"numeroInventario": "RQ03-" + uuid.uuid4().hex[:8], "estado": "DISPONIBLE",
+                     "observaciones": "Creada por la medición RQ-03", "tipoEquipoId": tipo}
+    alta = pedir("inventario", "POST", "/unidades", ta, cuerpo_unidad, contar=False)
+    nueva = alta.json().get("id") if alta.estado == 201 and isinstance(alta.json(), dict) else 0
+    filas = [("auxiliar", "POST /unidades", 201, alta.estado),
+             ("auxiliar", "PUT /unidades/{id}", 200,
+              pedir("inventario", "PUT", f"/unidades/{nueva}", ta, dict(cuerpo_unidad, observaciones="Editada"), contar=False).estado)]
+    for rol, token in (("usuario", tu), ("auxiliar", ta)):
+        for ruta in ("/tipos-equipo", f"/tipos-equipo/{tipo}", f"/unidades/{unidad}"):
+            filas.append((rol, f"GET {ruta}", 200, pedir("inventario", "GET", ruta, token, contar=False).estado))
+    fallos = sum(esperado != obtenido for _, _, esperado, obtenido in filas)
+    informe.criterio("EXTRA-4", fallos == 0, f"{len(filas) - fallos} de {len(filas)} peticiones permitidas respondieron bien")
+    informe.seccion("## Complementaria 4 · Lo permitido sigue permitido\n\n"
+                    "Comprueba que las reglas de acceso no niegan por error lo que sí corresponde.\n\n"
+                    + tabla(["Rol", "Petición", "Esperado", "Obtenido", "OK"],
+                            [(r, p, e, o, "sí" if e == o else "NO") for r, p, e, o in filas]))
 
 
 LINEA = re.compile(r"Acceso rechazado: fecha=(?P<fecha>\S+), estado=(?P<estado>\d+), sujeto=(?P<sujeto>.*?), "
@@ -434,6 +475,11 @@ def medir_registro(informe, desde):
             if not bien:
                 detalle_fallos.append(f"{metodo} {ruta} ({estado}): {hay} de {veces}")
             filas.append((servicio, f"{metodo} {ruta}", estado, veces, hay, "sí" if bien else "NO"))
+        enviadas = sum(v for (svc, *_), v in RECHAZOS.items() if svc == servicio)
+        rechazadas = [l for l in lineas if l["estado"] in ("401", "403")]
+        if len(rechazadas) != enviadas:
+            fallos += 1
+            detalle_fallos.append(f"{servicio}: {len(rechazadas)} líneas de rechazo en el registro y {enviadas} peticiones rechazadas")
         # Cada línea del 403 trae quién y con qué rol; la del 401 no tiene sujeto porque no hubo token válido
         incompletas = [l for l in lineas if l["estado"] == "403" and (l["sujeto"] in ("", "-") or l["rol"] in ("", "-"))]
         if incompletas:
@@ -449,11 +495,15 @@ def medir_registro(informe, desde):
 
 
 def comprobar_procedimiento(informe):
-    """CA-6: el procedimiento queda escrito en el repositorio."""
+    """CA-6: el procedimiento queda escrito en el repositorio, con los comandos para repetirlo."""
     readme = Path(__file__).with_name("README.md")
-    ok = readme.is_file() and "## Cómo repetirla" in readme.read_text(encoding="utf-8")
+    texto = readme.read_text(encoding="utf-8") if readme.is_file() else ""
+    seccion = texto.split("## Cómo repetirla", 1)[1].split("\n## ", 1)[0] if "## Cómo repetirla" in texto else ""
+    faltan = [c for c in ("docker compose up", "verificar_tokens.py", "medir.py") if c not in seccion]
+    ok = bool(seccion) and not faltan
     informe.criterio("CA-6", ok, "el README tiene los pasos para repetir la medición" if ok
-                     else "falta docs/mediciones/rq-03/README.md con la sección «Cómo repetirla»")
+                     else "falta docs/mediciones/rq-03/README.md con «Cómo repetirla» y sus comandos"
+                          + (f" (no aparecen: {', '.join(faltan)})" if seccion else ""))
 
 
 def escribir_informe(informe, carpeta, inicio):
@@ -482,11 +532,11 @@ def main():
         creado, ajeno = crear_usuario_temporal(admin)
         ids = medir_matriz(informe, tu, ta, ajeno)
         medir_rutas_del_auxiliar(informe, tu, ids)
-        medir_prestamo_ajeno(informe, ajeno, ids)
+        medir_prestamo_ajeno(informe, tu, ajeno, ids)
         medir_sin_token(informe, ids)
     finally:
         if creado:
-            borrar_usuario(admin, creado)
+            borrar_usuario(token_de_administrador(), creado)
     medir_registro(informe, inicio)
     comprobar_procedimiento(informe)
     # Después de leer el registro: sus rechazos no deben sumarse al conteo exacto de CA-3
