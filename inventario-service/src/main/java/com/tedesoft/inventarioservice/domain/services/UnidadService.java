@@ -135,7 +135,12 @@ public class UnidadService {
 
     public Unidad actualizar(Long id, Long tipoEquipoId, String numeroInventario, EstadoUnidad estado,
                              String observaciones) {
-        Unidad unidad = buscar(id);
+        Unidad unidad = unidadRepository.buscarParaActualizar(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Unidad " + id + " no encontrada"));
+        if (unidad.getEstado() == EstadoUnidad.PRESTADA && estado != EstadoUnidad.PRESTADA) {
+            throw new ReglaNegocioException(
+                    "La unidad está prestada. Actualice el catálogo y vuelva a abrir el formulario.");
+        }
         exigirEstadoAsignable(estado, unidad.getEstado());
         TipoEquipo tipo = buscarTipo(tipoEquipoId);
         // Se consulta antes de modificar la entidad gestionada para no forzar un flush con datos a medias.

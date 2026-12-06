@@ -95,6 +95,18 @@ Los préstamos pendientes cuentan dentro del límite
 de tres préstamos activos y reservan la unidad.
 
 
+### `PATCH /prestamos/{id}/rechazar`: rechazar una solicitud pendiente
+
+Solo el auxiliar. Una solicitud `PENDIENTE_AUTORIZACION` pasa a `RECHAZADO`: deja de ocupar la unidad y el cupo de la persona, queda en el historial y no publica ningún evento (la unidad nunca salió de inventario). Es definitivo: para volver a intentarlo se hace una solicitud nueva. No guarda el motivo.
+
+| Código | Cuándo |
+|---|---|
+| 200 | Solicitud rechazada. |
+| 401 | Sin token o con uno inválido. |
+| 403 | Rol sin permisos para rechazar. |
+| 404 | El préstamo no existe. |
+| 409 | El préstamo ya no está pendiente de autorización. |
+
 ### `GET /prestamos/{id}`: consultar un préstamo
 
 Responde `200` con el mismo cuerpo. El auxiliar recibe `404` si no existe; el `usuario` solo consulta los suyos, y uno ajeno o inexistente le responde el mismo `403`.
@@ -111,7 +123,7 @@ curl -H "Authorization: Bearer $TOKEN_AUXILIAR" \
 | Parámetro | Reglas |
 |---|---|
 | `persona` | Opcional. Solo los préstamos de esa persona (el `usuario` solo puede pedir la suya: ver abajo). Se recortan los espacios y después debe tener entre 1 y 100 caracteres, sin caracteres de control. |
-| `estado` | Opcional. `SOLICITADO`, `ENTREGADO` o `DEVUELTO`, en mayúsculas. |
+| `estado` | Opcional. `PENDIENTE_AUTORIZACION`, `SOLICITADO`, `ENTREGADO`, `DEVUELTO` o `RECHAZADO`, en mayúsculas. |
 
 Los dos filtros se combinan; sin filtros, el auxiliar recibe todos y el usuario, los suyos. Responde `200` con una lista del mismo cuerpo que al consultar un préstamo, del más reciente al más antiguo, o con `[]` si nada coincide. Un parámetro inválido responde `400` con el formato común y el detalle en `errores`.
 
@@ -190,7 +202,7 @@ El servicio valida el token firmado por Keycloak y lee el rol de `realm_access.r
 | `POST /prestamos` (solicitar una unidad) | sí | no (`403`) |
 | `GET /prestamos` (listar) | solo los suyos | todos o los de una persona |
 | `GET /prestamos/{id}` | solo los suyos | cualquiera |
-| `PATCH /prestamos/{id}/autorizar` | no (`403`) | sí |
+| `PATCH /prestamos/{id}/autorizar` y `PATCH /prestamos/{id}/rechazar` | no (`403`) | sí |
 | `GET /prestamos/retrasos`, `PATCH /prestamos/{id}/entregar`, `PATCH /prestamos/{id}/recibir`, `GET /prestamos/{id}/foto-entrega` y `foto-devolucion` | no (`403`) | sí |
 
 Un usuario que pide el préstamo de otra persona, o uno que no existe, recibe el mismo `403`: no puede averiguar qué números existen. El auxiliar recibe `404` si no existe. Quién es el solicitante sale del `sub` del token (SCRUM-24) y la consulta a inventario viaja con el token de quien solicita, así que la solicitud ya no recibe `502` por eso. Los préstamos guardados antes de SCRUM-24 con un solicitante de texto libre (por ejemplo "ana") no coinciden con ningún `sub` real: eran datos de prueba y no se migran.
@@ -247,7 +259,7 @@ Todos usan el formato común de `docs/guia-errores.md`.
 Un préstamo activo es el que aún no se ha devuelto (`SOLICITADO` o `ENTREGADO`). El tope de 3 es una regla de este servicio.
 
 **Solicitudes simultáneas.** Dos protecciones, ambas con PostgreSQL:
-- *Una unidad, un solo préstamo abierto:* un índice único parcial `ux_prestamo_unidad_abierto` sobre `prestamo (unidad_id)` para los estados activos. Las anotaciones de JPA no pueden declararlo, así que `IndiceUnicoPrestamoAbierto` lo crea con SQL propio en cada arranque (se elimina y se recrea; solo en PostgreSQL). Si la tabla ya tiene una unidad con dos préstamos abiertos no se puede crear: el servicio arranca, registra un `ERROR` con el SQL y hay que corregir esos datos.
+- *Una unidad, un solo préstamo abierto:* un índice único parcial `ux_prestamo_unidad_abierto` sobre `prestamo (unidad_id)` para los estados activos. Las anotaciones de JPA no pueden declararlo, así que `IndiceUnicoPrestamoAbierto` lo crea con SQL propio en cada arranque (se elimina y se recrea; solo en PostgreSQL). El índice y la restricción de estados se actualizan en una sola transacción. Si la tabla ya tiene una unidad con dos préstamos abiertos, el índice no se puede crear: **el servicio no arranca**, la base conserva lo que tenía y el error trae la consulta para encontrar esas unidades (`SELECT unidad_id, COUNT(*) FROM prestamo WHERE estado IN (...) GROUP BY unidad_id HAVING COUNT(*) > 1`). Hay que corregir los datos y reiniciar.
 - *Tope de 3 por persona:* la solicitud toma un bloqueo de transacción por solicitante (`pg_advisory_xact_lock`) y vuelve a contar dentro de él; quien llega segundo espera y ve el préstamo del primero.
 
 Las pruebas de concurrencia corren contra PostgreSQL real (`ConcurrenciaPostgresTest`), no contra H2, que no reproduce ninguna de las dos protecciones. `/salud` no depende de RabbitMQ (`management.health.rabbit.enabled=false`): con el buzón de eventos, que el broker esté caído no impide operar.

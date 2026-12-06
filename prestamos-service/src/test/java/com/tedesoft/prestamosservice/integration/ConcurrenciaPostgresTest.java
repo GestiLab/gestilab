@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -276,6 +275,34 @@ class ConcurrenciaPostgresTest {
     // ==========================================
 
     @Test
+    @DisplayName("si falla el índice nuevo, se conserva el índice anterior y se propaga el error")
+    void conservaIndiceAnteriorCuandoFallaLaMigracion() {
+        jdbc.execute("DROP INDEX ux_prestamo_unidad_abierto");
+        jdbc.execute("CREATE UNIQUE INDEX ux_prestamo_unidad_abierto ON prestamo (unidad_id) "
+                + "WHERE estado IN ('SOLICITADO', 'ENTREGADO')");
+        LocalDate hoy = LocalDate.of(2026, 11, 27);
+
+        try {
+            dao.saveAndFlush(Prestamo.solicitar(14L, 2L, "ana", 7, hoy));
+            dao.saveAndFlush(Prestamo.solicitar(14L, 2L, "luis", 7, hoy, true));
+
+            assertThatThrownBy(indice::migrar)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("HAVING COUNT(*) > 1")
+                    .hasCauseInstanceOf(DataIntegrityViolationException.class);
+            String definicion = jdbc.queryForObject(
+                    "SELECT indexdef FROM pg_indexes WHERE indexname = 'ux_prestamo_unidad_abierto'",
+                    String.class);
+            assertThat(definicion).contains("UNIQUE", "SOLICITADO", "ENTREGADO")
+                    .doesNotContain("PENDIENTE_AUTORIZACION");
+            assertThat(dao.count()).isEqualTo(2);
+        } finally {
+            limpiar();
+            indice.migrar();
+        }
+    }
+
+    @Test
     @DisplayName("La migración permite el nuevo estado sin eliminar préstamos existentes")
     void migracionCheckConservaPrestamos() {
 
@@ -307,7 +334,7 @@ class ConcurrenciaPostgresTest {
         } finally {
 
             // Ejecutar el mismo componente que se utiliza al arrancar el servicio.
-            indice.run(new DefaultApplicationArguments());
+            indice.migrar();
         }
 
         // Después de la migración, el nuevo estado puede guardarse.
@@ -334,5 +361,66 @@ class ConcurrenciaPostgresTest {
                 .isEqualTo(hoy.plusDays(7));
 
         assertThat(dao.count()).isEqualTo(2);
+    }
+
+    // ==========================================
+    // RECHAZO DE SOLICITUDES PENDIENTES
+    // ==========================================
+
+    private void exigeAutorizacion(long unidadId) {
+        when(inventario.obtenerUnidad(unidadId)).thenReturn(
+                new UnidadInventario(unidadId, "U-" + unidadId, EstadoUnidad.DISPONIBLE, 2L, 7, true));
+    }
+
+    @Test
+    @DisplayName("rechazar libera la unidad y el cupo: otra persona la pide y quien estaba en el tope vuelve a pedir")
+    void rechazarLiberaUnidadYCupo() {
+        exigeAutorizacion(14L);
+        Prestamo pendiente = servicio.solicitar(14L, "ana");
+        servicio.solicitar(101L, "ana");
+        servicio.solicitar(102L, "ana");
+        assertThatThrownBy(() -> servicio.solicitar(103L, "ana"))
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("tope de 3");
+
+        servicio.rechazar(pendiente.getId());
+
+        assertThat(servicio.solicitar(103L, "ana").getEstado()).isEqualTo(EstadoPrestamo.SOLICITADO);
+        assertThat(servicio.solicitar(14L, "luis").getEstado())
+                .isEqualTo(EstadoPrestamo.PENDIENTE_AUTORIZACION);
+        assertThat(dao.findById(pendiente.getId()).orElseThrow().getEstado())
+                .isEqualTo(EstadoPrestamo.RECHAZADO);
+    }
+
+    @Test
+    @DisplayName("autorizar y rechazar la misma solicitud a la vez: gana una sola decisión")
+    void autorizarYRechazarALaVez() throws Exception {
+        exigeAutorizacion(14L);
+        Long id = servicio.solicitar(14L, "ana").getId();
+
+        List<Object> resultados = simultaneas(List.of(
+                () -> servicio.autorizar(id),
+                () -> servicio.rechazar(id)));
+
+        assertThat(creados(resultados)).isEqualTo(1);
+        assertThat(rechazos(resultados)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("una base creada antes del rechazo admite el estado nuevo después de arrancar")
+    void migracionAdmiteRechazado() {
+        exigeAutorizacion(14L);
+        Long id = servicio.solicitar(14L, "ana").getId();
+        jdbc.execute("ALTER TABLE prestamo DROP CONSTRAINT IF EXISTS prestamo_estado_check, "
+                + "ADD CONSTRAINT prestamo_estado_check "
+                + "CHECK (estado IN ('PENDIENTE_AUTORIZACION','SOLICITADO','ENTREGADO','DEVUELTO'))");
+
+        try {
+            assertThatThrownBy(() -> servicio.rechazar(id))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            indice.migrar();
+        }
+
+        assertThat(servicio.rechazar(id).getEstado()).isEqualTo(EstadoPrestamo.RECHAZADO);
     }
 }

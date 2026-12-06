@@ -58,7 +58,7 @@ public class SeguridadConfig {
                 .map(String::strip)
                 .filter(valor -> !valor.isEmpty() && !valor.contains("*"))
                 .toList());
-        cors.setAllowedMethods(List.of("GET", "POST", "PATCH"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
         UrlBasedCorsConfigurationSource origen = new UrlBasedCorsConfigurationSource();
         origen.registerCorsConfiguration("/api/" + versionApi + "/prestamos-service/**", cors);
@@ -86,9 +86,11 @@ public class SeguridadConfig {
                         // Retrasos (RF-08): solo el auxiliar. Va antes de GET /{id}: la primera regla que coincide gana.
                         .requestMatchers(antMatcher(HttpMethod.GET, prestamos + "/retrasos"))
                         .hasRole(Roles.AUXILIAR)
-                        // Autorizar solicitudes pendientes: solo el auxiliar.
+                        // Autorizar o rechazar solicitudes pendientes: solo el auxiliar.
                         // Un usuario con token válido recibe 403 y sin token válido recibe 401.
-                        .requestMatchers(antMatcher(HttpMethod.PATCH, prestamos + "/*/autorizar"))
+                        .requestMatchers(
+                                antMatcher(HttpMethod.PATCH, prestamos + "/*/autorizar"),
+                                antMatcher(HttpMethod.PATCH, prestamos + "/*/rechazar"))
                         .hasRole(Roles.AUXILIAR)
                         // Entregar, recibir y ver las fotos de la unidad: solo el auxiliar
                         .requestMatchers(

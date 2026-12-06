@@ -25,7 +25,10 @@ public enum EstadoPrestamo {
     ENTREGADO(true),
 
     /** Devuelto: el préstamo se cerró y libera su cupo. */
-    DEVUELTO(false);
+    DEVUELTO(false),
+
+    /** El auxiliar no autorizó la solicitud: se cierra, libera la unidad y el cupo, y queda en el historial. */
+    RECHAZADO(false);
 
     private final boolean activo;
 
@@ -33,7 +36,7 @@ public enum EstadoPrestamo {
         this.activo = activo;
     }
 
-    /** Un préstamo activo es el que aún no se ha devuelto. */
+    /** Un préstamo activo es el que sigue abierto: ni devuelto ni rechazado. */
     public boolean estaActivo() {
         return activo;
     }

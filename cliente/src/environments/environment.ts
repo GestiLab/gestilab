@@ -1,13 +1,13 @@
 // Entorno de PRODUCCIÓN (el que usa `ng build`).
-// Las direcciones viven aquí y en ningún otro archivo.
+// Las direcciones viven aquí y en ningún otro archivo (sin localhost en producción).
+// En el despliegue automático (deploy-cliente.yml) pueden sobrescribirse desde variables de GitHub.
 export const environment = {
-  apiUrl: 'http://localhost:8080/api/v1/inventario-service',
-  prestamosApiUrl: 'http://localhost:8090/api/v1/prestamos-service',
+  apiUrl: 'https://inventario-gestilab.example.com/api/v1/inventario-service',
+  prestamosApiUrl: 'https://prestamos-gestilab.example.com/api/v1/prestamos-service',
   // Keycloak: el realm y el client público de la aplicación (flujo Authorization Code + PKCE).
   keycloak: {
-    issuer: 'http://localhost:8180/realms/gestilab',
+    issuer: 'https://keycloak-gestilab.example.com/realms/gestilab',
     clientId: 'gestilab-web',
-    // false solo porque Keycloak corre en http://localhost; con un servidor real debe ser true.
-    requireHttps: false,
+    requireHttps: true,
   },
 };

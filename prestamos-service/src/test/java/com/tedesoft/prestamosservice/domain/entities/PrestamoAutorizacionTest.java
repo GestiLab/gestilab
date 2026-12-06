@@ -160,4 +160,56 @@ class PrestamoAutorizacionTest {
                 )
                 .doesNotContain(EstadoPrestamo.DEVUELTO);
     }
+
+    // ==========================================
+    // RECHAZO DE UNA SOLICITUD PENDIENTE
+    // ==========================================
+
+    @Test
+    @DisplayName("Rechazar cierra la solicitud pendiente y conserva sus datos")
+    void rechazarPrestamoPendiente() {
+
+        Prestamo prestamo = Prestamo.solicitar(14L, 2L, "ana", 7, HOY, true);
+
+        prestamo.rechazar();
+
+        assertThat(prestamo.getEstado()).isEqualTo(EstadoPrestamo.RECHAZADO);
+        assertThat(prestamo.getEstado().estaActivo()).isFalse();
+        assertThat(prestamo.getFechaSolicitud()).isEqualTo(HOY);
+        assertThat(prestamo.getFechaPrevista()).isEqualTo(HOY.plusDays(7));
+    }
+
+    @Test
+    @DisplayName("Solo se rechaza una solicitud pendiente: cualquier otro estado es un conflicto")
+    void rechazarFueraDePendiente() {
+
+        Prestamo solicitado = Prestamo.solicitar(14L, 2L, "ana", 7, HOY, false);
+        assertThatThrownBy(solicitado::rechazar)
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("SOLICITADO");
+
+        solicitado.entregar();
+        assertThatThrownBy(solicitado::rechazar)
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("ENTREGADO");
+
+        solicitado.recibir();
+        assertThatThrownBy(solicitado::rechazar)
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("DEVUELTO");
+        assertThat(solicitado.getEstado()).isEqualTo(EstadoPrestamo.DEVUELTO);
+    }
+
+    @Test
+    @DisplayName("Una solicitud rechazada ya no se autoriza, ni se entrega, ni se rechaza otra vez")
+    void rechazadoEsDefinitivo() {
+
+        Prestamo prestamo = Prestamo.solicitar(14L, 2L, "ana", 7, HOY, true);
+        prestamo.rechazar();
+
+        assertThatThrownBy(prestamo::autorizar).isInstanceOf(ReglaNegocioException.class);
+        assertThatThrownBy(prestamo::entregar).isInstanceOf(ReglaNegocioException.class);
+        assertThatThrownBy(prestamo::rechazar).isInstanceOf(ReglaNegocioException.class);
+        assertThat(prestamo.getEstado()).isEqualTo(EstadoPrestamo.RECHAZADO);
+    }
 }

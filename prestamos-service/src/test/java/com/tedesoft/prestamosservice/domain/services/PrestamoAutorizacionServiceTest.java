@@ -329,4 +329,37 @@ class PrestamoAutorizacionServiceTest {
                 almacenamientoFotos
         );
     }
+
+    // ==========================================
+    // RECHAZAR UNA SOLICITUD PENDIENTE
+    // ==========================================
+
+    @Test
+    @DisplayName("Rechazar guarda el estado sin avisar a inventario ni usar fotografías")
+    void rechazarPendiente() {
+
+        Prestamo pendiente = Prestamo.solicitar(14L, 2L, "ana", 7, FECHA_SOLICITUD, true);
+        when(prestamoDao.buscarParaActualizar(1L)).thenReturn(Optional.of(pendiente));
+        when(prestamoDao.save(pendiente)).thenReturn(pendiente);
+
+        Prestamo rechazado = servicio.rechazar(1L);
+
+        assertThat(rechazado.getEstado()).isEqualTo(EstadoPrestamo.RECHAZADO);
+        verify(prestamoDao).buscarParaActualizar(1L);
+        verify(prestamoDao).save(pendiente);
+        verifyNoInteractions(inventarioClient, eventosPendientes, almacenamientoFotos);
+    }
+
+    @Test
+    @DisplayName("Rechazar un préstamo inexistente genera un 404")
+    void rechazarInexistente() {
+
+        when(prestamoDao.buscarParaActualizar(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.rechazar(99L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("99");
+
+        verify(prestamoDao, never()).save(any());
+    }
 }

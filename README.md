@@ -210,6 +210,72 @@ Ejecución del workflow `CI - GestiLab` sobre `main` con todo integrado (commit 
 - PostgreSQL 16
 
 
+## Infraestructura local con Docker Compose
+
+El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistema con un solo comando: las dos bases PostgreSQL 16, Keycloak (con el realm `gestilab` importado), RabbitMQ y SeaweedFS 4.05 (con el bucket `gestilab-fotos` creado automáticamente).
+
+### Puesta en marcha
+
+1. *(Opcional)* Si deseas cambiar puertos o credenciales de ejemplo, copia la plantilla:
+   ```bash
+   cp .env.example .env
+   ```
+   > El archivo `.env` está ignorado en `.gitignore` y **nunca** debe subirse al repositorio.
+
+2. Levanta el backend y su infraestructura. En el primer arranque, Keycloak y RabbitMQ pueden
+   tardar mientras preparan el realm y los datos. Los puertos se publican en la interfaz local del host.
+   ```bash
+   docker compose up -d --build --wait
+   ```
+
+3. Comprueba la salud e inicia sesión desde el cliente local (`npm start` en `cliente/`):
+   - Inventario: `http://localhost:8081/salud`.
+   - Préstamos: `http://localhost:8091/salud`.
+   - Tokens de prueba de Keycloak:
+   ```bash
+   python3 keycloak/verificar_tokens.py
+   ```
+
+4. Para detener conservando los datos de las bases y el realm:
+   ```bash
+   docker compose down
+   ```
+   > Si actualizas `keycloak/gestilab-realm.json` y necesitas reimportarlo desde cero, usa `docker compose down -v`.
+
+### Puertos de la infraestructura
+
+| Servicio | Puerto en host | Uso |
+|---|---:|---|
+| `postgres-inventario` | `25433` | Base `inventario_db` |
+| `postgres-prestamos` | `25434` | Base `prestamos_db` |
+| `keycloak` | `8180` | Emisor de tokens (`http://localhost:8180/realms/gestilab`) |
+| `rabbitmq` | `5672` / `15672` | Broker AMQP / Consola web (`gestilab` / `gestilab-prueba`) |
+| `seaweedfs` | `8333` | Pasarela S3 (bucket `gestilab-fotos`) |
+
+Los microservicios publican su API y su salud en `8080`/`8081` (inventario) y `8090`/`8091` (préstamos).
+Préstamos consulta a inventario por la red de Compose y espera la creación del bucket. Los servicios validan
+el emisor que ve el navegador (`localhost` y el puerto publicado por defecto). Consultan las llaves por el
+nombre interno `keycloak`. Si cambias el emisor, configura la misma dirección pública en Angular y en
+`KEYCLOAK_ISSUER_URI`. Los orígenes CORS de ambos servicios salen de `GESTILAB_CORS_ORIGINS`.
+
+El Compose raíz es para desarrollo. Para levantar solo la infraestructura, selecciona los servicios
+`postgres-inventario postgres-prestamos keycloak rabbitmq seaweedfs-init` al ejecutar `docker compose up`.
+Si también vas a ejecutar un microservicio fuera de Compose, reserva sus puertos para esa instancia.
+
+### Convivencia con los `compose.yml` de cada servicio
+
+- Cada microservicio conserva su propio `compose.yml` (`inventario-service/compose.yml` en el puerto **`15433`** y `prestamos-service/compose.yml` en el **`15434`**) para desarrollar un servicio aislado solo con su base de datos.
+- **¿Pueden convivir al mismo tiempo?** **Sí.** El `compose.yaml` de la raíz usa nombres de servicio y puertos distintos (`25433` y `25434`), por lo que las bases locales y la infraestructura raíz pueden estar levantadas simultáneamente sin chocar.
+- **Cuándo usar cada uno:**
+  - Usa `inventario-service/compose.yml` o `prestamos-service/compose.yml` cuando solo necesites ese servicio con su base de datos.
+  - Usa el `compose.yaml` de la raíz cuando necesites Keycloak, RabbitMQ y SeaweedFS además de ambas bases. Si corres los servicios en local contra esta infraestructura raíz, configura:
+    - **Inventario:** `DB_URL=jdbc:postgresql://localhost:25433/inventario_db`, `RABBITMQ_USER=gestilab`, `RABBITMQ_PASSWORD=gestilab-prueba`
+    - **Préstamos:** `DB_URL=jdbc:postgresql://localhost:25434/prestamos_db`, `RABBITMQ_USER=gestilab`, `RABBITMQ_PASSWORD=gestilab-prueba`, `FOTOS_S3_HABILITADO=true`, `FOTOS_S3_BUCKET=gestilab-fotos`, `FOTOS_S3_ENDPOINT=http://localhost:8333`, `AWS_ACCESS_KEY_ID=gestilab`, `AWS_SECRET_ACCESS_KEY=gestilab-prueba`
+    - **`keycloak/compose.yml` (Keycloak suelto):** publica Keycloak en el mismo puerto **`8180`** que el `compose.yaml` de la raíz, por lo que **no pueden estar levantados a la vez**. Si necesitas la infraestructura completa, usa solo el `compose.yaml` de la raíz, que ya incluye Keycloak con el realm `gestilab`. Usa `keycloak/compose.yml` únicamente si quieres Keycloak solo, y bájalo antes de levantar el de la raíz:
+      ```bash
+      docker compose -f keycloak/compose.yml down
+      docker compose up -d --build --wait
+      ```
 
 ## Instalación desde cero
 

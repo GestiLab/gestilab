@@ -523,4 +523,62 @@ class PrestamoAutorizacionRestTest {
                 almacenamientoFotos
         );
     }
+
+    // ==========================================
+    // RECHAZAR UNA SOLICITUD PENDIENTE
+    // ==========================================
+
+    @Test
+    @DisplayName("PATCH rechazar: auxiliar recibe 200 y estado RECHAZADO")
+    void auxiliarPuedeRechazar() throws Exception {
+
+        Prestamo pendiente = crearPrestamo(true);
+        when(prestamoDao.buscarParaActualizar(1L)).thenReturn(Optional.of(pendiente));
+        when(prestamoDao.save(pendiente)).thenReturn(pendiente);
+
+        mockMvc.perform(patch(BASE + "/1/rechazar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TokensDePrueba.auxiliar()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("RECHAZADO"));
+
+        verify(prestamoDao).save(pendiente);
+        verifyNoInteractions(inventarioClient, eventosPendientes, almacenamientoFotos);
+    }
+
+    @Test
+    @DisplayName("PATCH rechazar sin token devuelve 401 y no toca la base")
+    void sinTokenNoPuedeRechazar() throws Exception {
+
+        mockMvc.perform(patch(BASE + "/1/rechazar"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.mensaje").value(RespuestaErrorSeguridad.MENSAJE_401));
+
+        verifyNoInteractions(prestamoDao);
+    }
+
+    @Test
+    @DisplayName("PATCH rechazar con rol usuario devuelve 403 y no toca la base")
+    void usuarioNoPuedeRechazar() throws Exception {
+
+        mockMvc.perform(patch(BASE + "/1/rechazar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TokensDePrueba.usuario()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value(RespuestaErrorSeguridad.MENSAJE_403));
+
+        verifyNoInteractions(prestamoDao);
+    }
+
+    @Test
+    @DisplayName("PATCH rechazar sobre una solicitud ya autorizada devuelve 409")
+    void rechazarEstadoIncorrecto() throws Exception {
+
+        when(prestamoDao.buscarParaActualizar(1L)).thenReturn(Optional.of(crearPrestamo(false)));
+
+        mockMvc.perform(patch(BASE + "/1/rechazar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + TokensDePrueba.auxiliar()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value(containsString("SOLICITADO")));
+
+        verify(prestamoDao, never()).save(any());
+    }
 }

@@ -64,6 +64,44 @@ describe('App', () => {
       expect(compiled.querySelector('nav')?.textContent).toContain('Catálogo');
     });
 
+    it('SCRUM-38 CA-5: el auxiliar ve la opción Retrasos y el usuario no', async () => {
+      const auxiliar = await arrancar(['auxiliar']);
+      expect(auxiliar.querySelector('nav')?.textContent).toContain('Retrasos');
+      fixture.destroy();
+
+      const usuario = await arrancar(['usuario']);
+      expect(usuario.querySelector('nav')?.textContent).not.toContain('Retrasos');
+    });
+
+    it('SCRUM-36 CA-7: el auxiliar ve la opción Atender préstamos y el usuario no', async () => {
+      const auxiliar = await arrancar(['auxiliar']);
+      expect(auxiliar.querySelector('nav')?.textContent).toContain('Atender préstamos');
+      fixture.destroy();
+
+      const usuario = await arrancar(['usuario']);
+      expect(usuario.querySelector('nav')?.textContent).not.toContain('Atender préstamos');
+    });
+
+    it('el usuario ve la opción Mis préstamos y el auxiliar no', async () => {
+      const comoUsuario = await arrancar(['usuario']);
+      expect(comoUsuario.querySelector('nav')?.textContent).toContain('Mis préstamos');
+      fixture.destroy();
+
+      const comoAuxiliar = await arrancar(['auxiliar']);
+      expect(comoAuxiliar.querySelector('nav')?.textContent).not.toContain('Mis préstamos');
+    });
+
+    it('SCRUM-37 CA-7: el auxiliar ve las opciones Tipos y Unidades y el usuario no', async () => {
+      const auxiliar = await arrancar(['auxiliar']);
+      expect(auxiliar.querySelector('nav')?.textContent).toContain('Tipos');
+      expect(auxiliar.querySelector('nav')?.textContent).toContain('Unidades');
+      fixture.destroy();
+
+      const usuario = await arrancar(['usuario']);
+      expect(usuario.querySelector('nav')?.textContent).not.toContain('Tipos');
+      expect(usuario.querySelector('nav')?.textContent).not.toContain('Unidades');
+    });
+
     it('CA-5: una persona sin rol conocido no ve ninguna opción', async () => {
       const compiled = await arrancar([]);
       expect(compiled.querySelector('nav')?.textContent).not.toContain('Catálogo');
@@ -109,6 +147,94 @@ describe('App', () => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/catalogo');
       expect(TestBed.inject(Router).url).toBe('/catalogo');
+    });
+
+    it('SCRUM-38 CA-5: con sesión de auxiliar entra al tablero de retrasos', async () => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: ['auxiliar'] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/retrasos');
+      expect(TestBed.inject(Router).url).toBe('/retrasos');
+    });
+
+    it('SCRUM-38 CA-5: con sesión de usuario no entra al tablero y vuelve al inicio', async () => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: ['usuario'] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/retrasos');
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it('SCRUM-38 CA-5: sin sesión el tablero lleva a iniciar sesión y no entra', async () => {
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/retrasos');
+      expect(oauth.llamadas).toContain('initCodeFlow');
+      expect(TestBed.inject(Router).url).not.toBe('/retrasos');
+    });
+
+    it.each([
+      { rol: 'auxiliar', destino: '/auxiliar' },
+      { rol: 'usuario', destino: '/' },
+    ])('SCRUM-36 CA-7: al abrir la vista del auxiliar, el rol $rol termina en $destino', async ({ rol, destino }) => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: [rol] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/auxiliar');
+      expect(TestBed.inject(Router).url).toBe(destino);
+    });
+
+    it('SCRUM-36 CA-7: sin sesión la vista del auxiliar lleva a iniciar sesión y no entra', async () => {
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/auxiliar');
+      expect(oauth.llamadas).toContain('initCodeFlow');
+      expect(TestBed.inject(Router).url).not.toBe('/auxiliar');
+    });
+
+    it('Mis préstamos: sin sesión lleva a iniciar sesión y no entra', async () => {
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-prestamos');
+      expect(oauth.llamadas).toContain('initCodeFlow');
+      expect(TestBed.inject(Router).url).not.toBe('/mis-prestamos');
+    });
+
+    it('Mis préstamos: un usuario entra', async () => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: ['usuario'] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-prestamos');
+      expect(TestBed.inject(Router).url).toBe('/mis-prestamos');
+    });
+
+    it('Mis préstamos: un auxiliar no entra y vuelve a la raíz', async () => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: ['auxiliar'] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-prestamos');
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it.each([
+      { rol: 'auxiliar', ruta: '/admin/tipos', destino: '/admin/tipos' },
+      { rol: 'auxiliar', ruta: '/admin/unidades', destino: '/admin/unidades' },
+      { rol: 'usuario', ruta: '/admin/tipos', destino: '/' },
+      { rol: 'usuario', ruta: '/admin/unidades', destino: '/' },
+    ])('SCRUM-37 CA-7: al abrir $ruta, el rol $rol termina en $destino', async ({ rol, ruta, destino }) => {
+      oauth.token = fabricarToken({ preferred_username: 'a', realm_access: { roles: [rol] } });
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(ruta);
+      expect(TestBed.inject(Router).url).toBe(destino);
+    });
+
+    it.each(['/admin/tipos', '/admin/unidades'])('SCRUM-37 CA-7: sin sesión %s lleva a iniciar sesión y no entra', async (ruta) => {
+      await TestBed.inject(AuthService).iniciar();
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(ruta);
+      expect(oauth.llamadas).toContain('initCodeFlow');
+      expect(TestBed.inject(Router).url).not.toBe(ruta);
     });
 
     it('CA-7: la raíz es pública y no pide iniciar sesión', async () => {
