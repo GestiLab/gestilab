@@ -49,7 +49,7 @@ Limpieza de lo que crea en Docker (opcional): `docker rmi gestilab-rq02-faketime
   de ensayo, pero sus números no son los del informe.
 - **Sistemas:** probado en macOS y Linux; en Windows se ejecuta desde WSL.
 - **Los números dependen de la máquina** (sobre todo el tiempo): el informe debe decir en cuál se midió (`entorno.txt`).
-  En los ensayos del 17 de noviembre de 2026 (commit `d800d59`, 10 núcleos y 7,7 GB para Docker), `prestamos-service`
+  En los ensayos del 17 de noviembre de 2026 (commit `d800d59`, 10 núcleos y 7,7 GiB para Docker, como los muestra su panel), `prestamos-service`
   tardó entre 42 s y 48 s de los 60 s permitidos según la corrida: el margen es de 12 a 18 s y cada prueba nueva
   con Docker se suma a él.
 - **Un hallazgo no es un fallo de la medición:** si la cobertura queda bajo 70 %, se registra como hallazgo y no se
@@ -72,5 +72,6 @@ Máquina: macOS con 10 núcleos y 7,7 GiB (8,3 GB) para Docker, la misma configu
 | Regla del retraso invertida | detectada: 7 pruebas fallan y nombran la regla (`reglaRetraso…`) | al menos una prueba falla nombrando la regla |
 
 - Los archivos de la corrida están en `resultados/` (`resumen.md`, `cobertura.txt`, `jacoco-*.csv`, `tiempos.txt`, `reloj-sistema.txt`, `faketime.txt`, `regla-invertida.txt`, `entorno.txt`). Los registros completos de Maven y de libfaketime no se guardan en el repositorio por su tamaño (más de 3 MB); `medir.sh` los vuelve a generar.
+- Desde el commit `a05b65d`, `main` solo cambió la documentación de RQ-03 (`docs/mediciones/rq-03`): el código de los dos servicios es el mismo y la corrida sigue vigente.
 - El margen de tiempo de `prestamos-service` es de 26 s. En los ensayos del 17 de noviembre fue de 12 a 18 s, y los números dependen de la máquina.
 - Las 17 pruebas de `prestamos-service` que no se comparan son 11 de concurrencia con PostgreSQL real, 3 del evento hacia RabbitMQ real y 3 de integración (cliente HTTP de inventario, fotos en S3 simulado y reversa al guardar fotos). Las 3 de `inventario-service` son el consumo del evento desde RabbitMQ real. Quince de las 17 corren en el `mvn verify` normal, con Docker; las otras dos (`AlmacenamientoFotosS3MockTest` e `InventarioHttpClientIntegracionTest`) son opcionales, solo se activan con `-Dgestilab.s3mock.test=true` y `INVENTARIO_IT=true`, y son las 2 omitidas de las 352 de `prestamos-service`. Las de `inventario-service` también corren con Docker.
