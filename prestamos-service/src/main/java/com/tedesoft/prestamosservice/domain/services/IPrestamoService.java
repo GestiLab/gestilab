@@ -42,6 +42,19 @@ public interface IPrestamoService {
     Prestamo autorizar(Long prestamoId);
 
     /**
+     * Rechaza una solicitud pendiente de autorización. La solicitud queda en el historial como RECHAZADO
+     * y deja de ocupar la unidad y el cupo de la persona. No publica eventos: la unidad nunca salió de inventario.
+     *
+     * @param prestamoId identificador del préstamo que se desea rechazar.
+     * @return préstamo rechazado.
+     * @throws com.tedesoft.prestamosservice.domain.exception.RecursoNoEncontradoException
+     *         si el préstamo no existe.
+     * @throws com.tedesoft.prestamosservice.domain.exception.ReglaNegocioException
+     *         si el préstamo no está pendiente de autorización.
+     */
+    Prestamo rechazar(Long prestamoId);
+
+    /**
      * Consulta un préstamo por su id.
      *
      * @throws com.tedesoft.prestamosservice.domain.exception.RecursoNoEncontradoException

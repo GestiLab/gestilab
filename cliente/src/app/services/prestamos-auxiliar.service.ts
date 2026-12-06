@@ -24,7 +24,7 @@ export class PrestamosAuxiliarService {
   private readonly _cargandoCerrados = signal(false);
   private readonly _errorCerrados    = signal<string | null>(null);
   private readonly _cerradosVisibles = signal(false);
-  private readonly _enProceso        = signal<ReadonlySet<number>>(new Set());
+  private readonly _enProceso        = signal<ReadonlyMap<number, string>>(new Map());   // préstamo → acción enviada
   private readonly _avisos           = signal<Readonly<Record<number, string>>>({});
   private readonly _confirmacion     = signal<string | null>(null);
   private readonly _abierto          = signal<number | null>(null);
@@ -100,6 +100,10 @@ export class PrestamosAuxiliarService {
     this.actuar(id, 'autorizar', null);
   }
 
+  rechazar(id: number): void {
+    this.actuar(id, 'rechazar', null);
+  }
+
   entregar(id: number, foto: File | null): void {
     this.actuarConFoto(id, 'entregar', foto);
   }
@@ -110,6 +114,11 @@ export class PrestamosAuxiliarService {
 
   enProceso(id: number): boolean {
     return this._enProceso().has(id);
+  }
+
+  // Cuál acción se está enviando: la pantalla marca el botón que se pulsó y no el de al lado.
+  accionEnProceso(id: number): string | null {
+    return this._enProceso().get(id) ?? null;
   }
 
   aviso(id: number): string | null {
@@ -177,7 +186,7 @@ export class PrestamosAuxiliarService {
     if (this.enProceso(id)) return;       // un doble clic no envía dos veces
     this.quitarAviso(id);
     this._confirmacion.set(null);
-    this._enProceso.update((ids) => new Set(ids).add(id));
+    this._enProceso.update((acciones) => new Map(acciones).set(id, accion));
 
     this.http.patch<Prestamo>(`${this.apiUrl}/${id}/${accion}`, cuerpo)
       .pipe(finalize(() => this.terminar(id)))
@@ -195,7 +204,7 @@ export class PrestamosAuxiliarService {
   }
 
   private terminar(id: number): void {
-    this._enProceso.update((ids) => new Set([...ids].filter((otro) => otro !== id)));
+    this._enProceso.update((acciones) => new Map([...acciones].filter(([otro]) => otro !== id)));
   }
 
   private avisar(id: number, mensaje: string): void {

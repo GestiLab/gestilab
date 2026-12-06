@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, OnInit, afterRenderEffect, inject, viewChild } from '@angular/core';
 import { PrestamosAuxiliarService } from '../../services/prestamos-auxiliar.service';
 
-type Accion = 'autorizar' | 'entregar' | 'recibir';
+type Accion = 'autorizar' | 'rechazar' | 'entregar' | 'recibir';
 
 // Este componente SOLO muestra lo que dice el servicio y le avisa lo que el auxiliar hace.
 // Lo único propio son los archivos elegidos que todavía no se han enviado.
@@ -81,8 +81,16 @@ type Accion = 'autorizar' | 'entregar' | 'recibir';
                                   [attr.aria-label]="seccion.boton + ' préstamo ' + prestamo.id"
                                   [disabled]="servicio.enProceso(prestamo.id)"
                                   (click)="actuar(seccion.accion, prestamo.id)">
-                            {{ servicio.enProceso(prestamo.id) ? 'Enviando…' : seccion.boton }}
+                            {{ servicio.accionEnProceso(prestamo.id) === seccion.accion ? 'Enviando…' : seccion.boton }}
                           </button>
+                          @if (seccion.accion === 'autorizar') {
+                            <button type="button"
+                                    [attr.aria-label]="'Rechazar préstamo ' + prestamo.id"
+                                    [disabled]="servicio.enProceso(prestamo.id)"
+                                    (click)="actuar('rechazar', prestamo.id)">
+                              {{ servicio.accionEnProceso(prestamo.id) === 'rechazar' ? 'Enviando…' : 'Rechazar' }}
+                            </button>
+                          }
                         </div>
                         <div role="alert" [id]="'aviso-' + prestamo.id">
                           @if (servicio.aviso(prestamo.id); as aviso) {
@@ -216,6 +224,7 @@ export class Auxiliar implements OnInit, OnDestroy {
     const foto = this.elegidas.get(`${accion}-${id}`) ?? null;
     switch (accion) {
       case 'autorizar': return this.servicio.autorizar(id);
+      case 'rechazar':  return this.servicio.rechazar(id);
       case 'entregar':  return this.servicio.entregar(id, foto);
       case 'recibir':   return this.servicio.recibir(id, foto);
     }

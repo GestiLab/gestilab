@@ -188,6 +188,23 @@ public class Prestamo {
     }
 
     // ==========================================
+    // RECHAZAR PRESTAMO
+    // ==========================================
+
+    public void rechazar() {
+
+        // Solo se decide sobre lo que está esperando decisión. Una vez autorizado ya no se rechaza.
+        if (estado != EstadoPrestamo.PENDIENTE_AUTORIZACION) {
+
+            throw new ReglaNegocioException(
+                    "No se puede rechazar el préstamo. Estado actual: "
+                            + estado);
+        }
+
+        this.estado = EstadoPrestamo.RECHAZADO;
+    }
+
+    // ==========================================
     // ENTREGAR PRESTAMO
     // ==========================================
 

@@ -132,6 +132,29 @@ describe('PrestamosAuxiliarService', () => {
     expect(servicio.confirmacion()).toBe('Préstamo 1: solicitado.');
   });
 
+  it('al rechazar, la solicitud sale de pendientes y no pasa a ninguna otra lista', () => {
+      cargar();
+      servicio.rechazar(1);
+      expect(servicio.accionEnProceso(1)).toBe('rechazar');
+      accion(1, 'rechazar').flush(prestamo(1, 'RECHAZADO'));
+
+      expect(servicio.pendientes()).toEqual([]);
+      expect(ids(servicio.solicitados())).toEqual([2]);
+      expect(servicio.cerrados()).toEqual([]);
+      expect(servicio.confirmacion()).toBe('Préstamo 1: rechazado.');
+      expect(servicio.accionEnProceso(1)).toBeNull();
+    });
+
+    it('mientras se autoriza no se puede rechazar la misma solicitud', () => {
+      cargar();
+      servicio.autorizar(1);
+      servicio.rechazar(1);
+
+      const enviadas = http.match((r) => r.method === 'PATCH');
+      expect(enviadas.map((p) => p.request.url)).toEqual([`${url}/1/autorizar`]);
+      enviadas[0].flush(prestamo(1, 'SOLICITADO'));
+    });
+
   it('CA-2: al entregar con foto, la envía como la parte "foto" y el préstamo pasa a entregados', () => {
     cargar();
     servicio.entregar(2, foto);
@@ -175,6 +198,7 @@ describe('PrestamosAuxiliarService', () => {
   describe('CA-6: errores del servicio', () => {
     const acciones = [
       { nombre: 'autorizar', id: 1, hacer: () => servicio.autorizar(1) },
+      { nombre: 'rechazar', id: 1, hacer: () => servicio.rechazar(1) },
       { nombre: 'entregar', id: 2, hacer: () => servicio.entregar(2, foto) },
       { nombre: 'recibir', id: 3, hacer: () => servicio.recibir(3, foto) },
     ];

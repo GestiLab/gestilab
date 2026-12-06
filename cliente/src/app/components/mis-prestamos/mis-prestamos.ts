@@ -57,7 +57,7 @@ import { ETIQUETA_ESTADO_PRESTAMO } from '../../models/prestamo';
                 <tr>
                   <td>{{ prestamos.numerosDeUnidad()[prestamo.unidadId] ?? prestamo.unidadId }}</td>
                   <td>{{ etiqueta(prestamo.estado) }}</td>
-                  <td>{{ formatearFecha(prestamo.fechaDevolucionPrevista) }}</td>
+                  <td>{{ prestamo.estado === 'RECHAZADO' ? '—' : formatearFecha(prestamo.fechaDevolucionPrevista) }}</td>
                 </tr>
               }
             </tbody>
