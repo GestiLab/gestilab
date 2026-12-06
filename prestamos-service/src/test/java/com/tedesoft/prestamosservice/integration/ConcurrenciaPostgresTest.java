@@ -362,4 +362,65 @@ class ConcurrenciaPostgresTest {
 
         assertThat(dao.count()).isEqualTo(2);
     }
+
+    // ==========================================
+    // RECHAZO DE SOLICITUDES PENDIENTES
+    // ==========================================
+
+    private void exigeAutorizacion(long unidadId) {
+        when(inventario.obtenerUnidad(unidadId)).thenReturn(
+                new UnidadInventario(unidadId, "U-" + unidadId, EstadoUnidad.DISPONIBLE, 2L, 7, true));
+    }
+
+    @Test
+    @DisplayName("rechazar libera la unidad y el cupo: otra persona la pide y quien estaba en el tope vuelve a pedir")
+    void rechazarLiberaUnidadYCupo() {
+        exigeAutorizacion(14L);
+        Prestamo pendiente = servicio.solicitar(14L, "ana");
+        servicio.solicitar(101L, "ana");
+        servicio.solicitar(102L, "ana");
+        assertThatThrownBy(() -> servicio.solicitar(103L, "ana"))
+                .isInstanceOf(ReglaNegocioException.class).hasMessageContaining("tope de 3");
+
+        servicio.rechazar(pendiente.getId());
+
+        assertThat(servicio.solicitar(103L, "ana").getEstado()).isEqualTo(EstadoPrestamo.SOLICITADO);
+        assertThat(servicio.solicitar(14L, "luis").getEstado())
+                .isEqualTo(EstadoPrestamo.PENDIENTE_AUTORIZACION);
+        assertThat(dao.findById(pendiente.getId()).orElseThrow().getEstado())
+                .isEqualTo(EstadoPrestamo.RECHAZADO);
+    }
+
+    @Test
+    @DisplayName("autorizar y rechazar la misma solicitud a la vez: gana una sola decisión")
+    void autorizarYRechazarALaVez() throws Exception {
+        exigeAutorizacion(14L);
+        Long id = servicio.solicitar(14L, "ana").getId();
+
+        List<Object> resultados = simultaneas(List.of(
+                () -> servicio.autorizar(id),
+                () -> servicio.rechazar(id)));
+
+        assertThat(creados(resultados)).isEqualTo(1);
+        assertThat(rechazos(resultados)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("una base creada antes del rechazo admite el estado nuevo después de arrancar")
+    void migracionAdmiteRechazado() {
+        exigeAutorizacion(14L);
+        Long id = servicio.solicitar(14L, "ana").getId();
+        jdbc.execute("ALTER TABLE prestamo DROP CONSTRAINT IF EXISTS prestamo_estado_check, "
+                + "ADD CONSTRAINT prestamo_estado_check "
+                + "CHECK (estado IN ('PENDIENTE_AUTORIZACION','SOLICITADO','ENTREGADO','DEVUELTO'))");
+
+        try {
+            assertThatThrownBy(() -> servicio.rechazar(id))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            indice.migrar();
+        }
+
+        assertThat(servicio.rechazar(id).getEstado()).isEqualTo(EstadoPrestamo.RECHAZADO);
+    }
 }

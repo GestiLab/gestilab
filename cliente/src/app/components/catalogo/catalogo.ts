@@ -1,14 +1,18 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, map, skip, startWith } from 'rxjs';
 import { CatalogoService } from '../../services/catalogo.service';
-import { ETIQUETA_ESTADO } from '../../models/unidad';
+import { PrestamosService } from '../../services/prestamos.service';
+import { AuthService } from '../../auth/auth-service';
+import { ROLES_SOLICITAR } from '../../auth/roles';
+import { ETIQUETA_ESTADO, Unidad } from '../../models/unidad';
 
 // Este componente SOLO muestra lo que dice el servicio y le avisa lo que el
 // usuario hace. No guarda copias del estado ni decide reglas de negocio (CA-6).
 @Component({
   selector: 'app-catalogo',
   styles: [`
+    button[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
     .filtros { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1rem; }
     .filtros label { display: flex; flex-direction: column; gap: 0.25rem; }
     .filtros label.casilla { flex-direction: row; align-items: center; gap: 0.5rem; }
@@ -69,6 +73,22 @@ import { ETIQUETA_ESTADO } from '../../models/unidad';
         <button type="button" (click)="catalogo.reintentar()">Reintentar</button>
       }
 
+      <!-- Resultado de solicitar una unidad (SCRUM-35 CA-1, CA-3, CA-5): lo que responde el servicio -->
+      <div role="status" aria-live="polite">
+        @if (prestamos.solicitando()) {
+          <p>Enviando solicitud…</p>
+        } @else if (prestamos.pendienteDeAutorizacion()) {
+          <p>Tu solicitud de {{ prestamos.unidadSolicitada() }} espera la autorización del auxiliar. Fecha de devolución prevista: {{ fecha(prestamos.solicitado()?.fechaDevolucionPrevista) }}.</p>
+        } @else if (prestamos.solicitado()) {
+          <p>Solicitud de {{ prestamos.unidadSolicitada() }} registrada. Devuelve la unidad antes del {{ fecha(prestamos.solicitado()?.fechaDevolucionPrevista) }}.</p>
+        }
+      </div>
+      <div role="alert">
+        @if (prestamos.errorSolicitud()) {
+          <p>{{ prestamos.errorSolicitud() }}</p>
+        }
+      </div>
+
       <!-- Lista (CA-1) -->
       @if (catalogo.mostrarLista()) {
         <div class="tabla">
@@ -79,6 +99,9 @@ import { ETIQUETA_ESTADO } from '../../models/unidad';
                 <th scope="col">Tipo</th>
                 <th scope="col">N.º de inventario</th>
                 <th scope="col">Estado</th>
+                @if (puedeSolicitar()) {
+                  <th scope="col">Acción</th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -87,6 +110,18 @@ import { ETIQUETA_ESTADO } from '../../models/unidad';
                   <td>{{ unidad.tipo.nombre }}</td>
                   <td>{{ unidad.numeroInventario }}</td>
                   <td>{{ etiquetaEstado[unidad.estado] ?? unidad.estado }}</td>
+                  @if (puedeSolicitar()) {
+                    <td>
+                      @if (unidad.estado === 'DISPONIBLE') {
+                        <!-- aria-disabled y no disabled: así el botón no pierde el foco mientras se envía.
+                             El servicio ignora un segundo clic mientras hay una solicitud en curso. -->
+                        <button type="button" [attr.aria-label]="'Solicitar ' + unidad.numeroInventario"
+                                [attr.aria-disabled]="prestamos.solicitando() ? 'true' : null" (click)="solicitar(unidad)">
+                          Solicitar
+                        </button>
+                      }
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
@@ -114,6 +149,14 @@ import { ETIQUETA_ESTADO } from '../../models/unidad';
 export class Catalogo implements OnInit, OnDestroy {
 
   protected readonly catalogo = inject(CatalogoService);
+  protected readonly prestamos = inject(PrestamosService);
+  private readonly auth = inject(AuthService);
+
+  // Solo se ofrece solicitar a los roles que el servicio deja (el usuario). Se recalcula sola al cambiar la sesión.
+  protected readonly puedeSolicitar = computed(() => {
+    const rol = this.auth.rol();
+    return rol !== null && ROLES_SOLICITAR.includes(rol);
+  });
   // Se tipa como parcial porque el backend puede traer un estado que el cliente aún no conoce.
   protected readonly etiquetaEstado: Record<string, string | undefined> = ETIQUETA_ESTADO;
 
@@ -135,6 +178,7 @@ export class Catalogo implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.prestamos.limpiarSolicitud();   // no mostrar la confirmación de una visita anterior
     this.catalogo.cargarTipos();
     this.catalogo.limpiarFiltros();
     this.catalogo.cargarPagina();
@@ -144,6 +188,18 @@ export class Catalogo implements OnInit, OnDestroy {
   // Al salir de la pantalla dejan de hacerse consultas periódicas (SCRUM-39 CA-4).
   ngOnDestroy(): void {
     this.catalogo.detenerActualizacion();
+  }
+
+  // El servicio decide si se puede; la pantalla solo le avisa qué unidad eligió la persona.
+  solicitar(unidad: Unidad): void {
+    this.prestamos.solicitar(unidad.id, unidad.numeroInventario);
+  }
+
+  // "2026-12-08" → "08/12/2026". Solo reordena el texto: no usa Date (la zona horaria podría mostrar otro día).
+  protected fecha(valor: string | undefined): string {
+    if (!valor) return '';
+    const partes = valor.split('-');
+    return partes.length === 3 ? partes.reverse().join('/') : valor;
   }
 
   alEscribir(evento: Event): void {

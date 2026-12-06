@@ -87,6 +87,32 @@ describe('Auxiliar (pantalla)', () => {
     expect(document.activeElement).toBe(html().querySelector('h2'));
   });
 
+  it('cada solicitud pendiente se puede autorizar o rechazar; las demás listas no ofrecen rechazar', async () => {
+    await abrir();
+
+    const botones = (nombre: string) =>
+      Array.from(tabla(nombre)!.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
+    expect(botones('autorizar')).toEqual(['Autorizar préstamo 1', 'Rechazar préstamo 1']);
+    expect(botones('entregar')).toEqual(['Entregar préstamo 2']);
+    expect(botones('recibir')).toEqual(['Recibir préstamo 3']);
+  });
+
+  it('Rechazar quita la solicitud de pendientes y lo anuncia', async () => {
+    await abrir();
+    await pulsar('Rechazar préstamo 1');
+    expect(boton('Autorizar préstamo 1').disabled).toBe(true);
+    expect(boton('Rechazar préstamo 1').disabled).toBe(true);
+    expect(boton('Rechazar préstamo 1').textContent?.trim()).toBe('Enviando…');
+    expect(boton('Autorizar préstamo 1').textContent?.trim()).toBe('Autorizar');
+
+    http.expectOne(`${url}/1/rechazar`).flush(prestamo(1, 'RECHAZADO'));
+    await pintar();
+
+    expect(tabla('autorizar')).toBeNull();
+    expect(tabla('entregar')!.querySelectorAll('tbody tr').length).toBe(1);
+    expect(html().querySelector('[role="status"]')?.textContent).toContain('Préstamo 1: rechazado.');
+  });
+
   it('CA-2: entrega con la foto elegida, y esa foto no sirve después para recibir', async () => {
     await abrir();
     elegirFoto('entregar');
