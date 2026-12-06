@@ -1,0 +1,26 @@
+fecha real del contenedor : 2026-12-06 05:47:17
+fecha con libfaketime (+365d): 2027-12-06 05:47:17
+libfaketime               : /usr/lib/faketime/libfaketime.so.1
+
+== inventario-service
+fecha normal    : Tests run: 304, Failures: 0, Errors: 0, Skipped: 3  (código 0)
+fecha adelantada: Tests run: 304, Failures: 0, Errors: 0, Skipped: 3  (código 0, sin variables extra)
+resultado       : IDENTICO
+saltadas en el contenedor (necesitan Docker): 3
+   3 SCRUM-21: inventario consume UnidadCambioDeEstado desde RabbitMQ real
+
+== prestamos-service
+fecha normal    : Tests run: 352, Failures: 0, Errors: 0, Skipped: 17  (código 0)
+fecha adelantada: Tests run: 352, Failures: 0, Errors: 0, Skipped: 17  (código 0, sin variables extra)
+resultado       : IDENTICO
+saltadas en el contenedor (necesitan Docker): 17
+   11 SCRUM-19: concurrencia contra PostgreSQL real
+   3 SCRUM-19: el evento UnidadCambioDeEstado llega a RabbitMQ real
+   1 com.tedesoft.prestamosservice.infrastructure.inventario.InventarioHttpClientIntegracionTest
+   1 com.tedesoft.prestamosservice.integration.AlmacenamientoFotosS3MockTest
+   1 com.tedesoft.prestamosservice.integration.PrestamoFotosRollbackIntegracionTest
+
+Las pruebas saltadas no se comparan: solo se comparan las que corren sin Docker.
+SALTADAS_inventario-service=3
+SALTADAS_prestamos-service=17
+VEREDICTO_FAKETIME=IDENTICO
