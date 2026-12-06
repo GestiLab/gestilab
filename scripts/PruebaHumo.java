@@ -234,7 +234,7 @@ public class PruebaHumo {
             if (restante <= 0) break;
             String estado;
             try {
-                estado = estadoEnCatalogo(tipoId, id, token, limite);
+                estado = estadoEnCatalogo(tipoId, id, esperado, token, limite);
             } catch (java.net.http.HttpTimeoutException e) {
                 break;
             }
@@ -248,14 +248,17 @@ public class PruebaHumo {
         throw new Fallo("El catálogo de inventario no mostró " + esperado + " en menos de " + segundos + " s");
     }
 
-    private static String estadoEnCatalogo(long tipoId, long id, String token, long limite)
+    // El filtro por estado reduce las páginas a recorrer; el id y el estado de la unidad se siguen
+    // comprobando en la respuesta, sin confiar solo en el filtro.
+    private static String estadoEnCatalogo(long tipoId, long id, String filtro, String token, long limite)
             throws IOException, InterruptedException {
         int pagina = 0;
         while (true) {
             long restante = limite - System.nanoTime();
             if (restante <= 0) return null;
 
-            String url = INVENTARIO + "/unidades?tipoId=" + tipoId + "&page=" + pagina + "&size=20";
+            String url = INVENTARIO + "/unidades?tipoId=" + tipoId + "&estado=" + filtro
+                    + "&page=" + pagina + "&size=20";
             Map<String, Object> respuesta = objeto(interpretar(solicitar("GET", url, token, null, null,
                     200, "application/json", Duration.ofNanos(restante))));
             for (Object registro : lista(respuesta.get("content"))) {
