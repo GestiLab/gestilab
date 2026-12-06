@@ -46,7 +46,26 @@ describe('Catalogo (pantalla)', () => {
     if (!encontrado) throw new Error(`No hay un botón con el texto "${texto}"`);
     return encontrado as HTMLButtonElement;
   };
-  const filas = () => html().querySelectorAll('tbody tr');
+  // Por defecto el catálogo son tarjetas; las filas de la tabla solo existen en la vista "Lista" del auxiliar.
+  const filas = () => html().querySelectorAll('.equipo');
+  const filasTabla = () => html().querySelectorAll('tbody tr');
+  // Una píldora, buscada dentro de su grupo (hay un "Todos" en estado y otro en tipo).
+  const pildora = (grupo: 'Estado' | 'Tipo de equipo', texto: string) => {
+    const titulo = Array.from(html().querySelectorAll('.grupo-titulo')).find((t) => t.textContent?.trim() === grupo)!;
+    const contenedor = html().querySelector(`[role="group"][aria-labelledby="${titulo.id}"]`)!;
+    const encontrada = Array.from(contenedor.querySelectorAll('button')).find((b) => b.textContent?.trim() === texto);
+    if (!encontrada) throw new Error(`No hay una píldora "${texto}" en ${grupo}`);
+    return encontrada as HTMLButtonElement;
+  };
+  const textosPildoras = (grupo: 'Estado' | 'Tipo de equipo') => {
+    const titulo = Array.from(html().querySelectorAll('.grupo-titulo')).find((t) => t.textContent?.trim() === grupo)!;
+    return Array.from(html().querySelectorAll(`[role="group"][aria-labelledby="${titulo.id}"] button`)).map((b) => b.textContent!.trim());
+  };
+  const activa = (grupo: 'Estado' | 'Tipo de equipo') => {
+    const titulo = Array.from(html().querySelectorAll('.grupo-titulo')).find((t) => t.textContent?.trim() === grupo)!;
+    return Array.from(html().querySelectorAll(`[role="group"][aria-labelledby="${titulo.id}"] button[aria-pressed="true"]`))
+      .map((b) => b.textContent!.trim());
+  };
   const peticionUnidades = () => http.expectOne((r) => r.url === urlUnidades);
 
   // Espera a que Angular termine de pintar lo que cambió en las señales.
@@ -109,6 +128,7 @@ describe('Catalogo (pantalla)', () => {
     expect(primera).toContain('Multímetro');
     expect(primera).toContain('MULT-001');
     expect(primera).toContain('Disponible');
+    expect(filas()[0].querySelector('.mono')?.textContent).toBe('MULT-001');   // número en monoespaciada
   });
 
   it('muestra los estados con texto legible y no con el valor técnico', async () => {
@@ -123,7 +143,8 @@ describe('Catalogo (pantalla)', () => {
     const noDisponible: Unidad = { ...unidades(1)[0], estado: 'NO_DISPONIBLE' };
     await abrirPantalla({ number: 0, totalElements: 1, content: [noDisponible] });
 
-    expect(filas()[0].lastElementChild?.textContent?.trim()).toBe('No disponible');
+    expect(filas()[0].querySelector('.etiqueta')?.textContent?.trim()).toBe('No disponible');
+    expect(filas()[0].querySelector('.etiqueta--nodisponible')).not.toBeNull();   // borde punteado, no solo color
   });
 
   it('CA-2: "siguiente" pide la página siguiente y el indicador dice página 2 de 6', async () => {
@@ -196,23 +217,19 @@ describe('Catalogo (pantalla)', () => {
     expect(html().textContent).toContain('Página 4 de 6');
   });
 
-  it('CA-7: elegir un tipo y "solo disponibles" pide con esos filtros y vuelve a la página 1', async () => {
+  it('CA-7: elegir un tipo y un estado pide con esos filtros y vuelve a la página 1', async () => {
     await abrirPantalla();
     await irA(1);
     expect(html().textContent).toContain('Página 2 de 6');
 
-    const select = html().querySelector('select')!;
-    select.value = '2';
-    select.dispatchEvent(new Event('change'));
+    pildora('Tipo de equipo', 'Multímetro').click();
     let peticion = peticionUnidades();
     expect(peticion.request.params.get('tipoId')).toBe('2');
     expect(peticion.request.params.get('page')).toBe('0');
     peticion.flush({ number: 0, totalElements: 40, content: unidades(20) });
     await pintar();
 
-    const check = html().querySelector('input[type=checkbox]') as HTMLInputElement;
-    check.checked = true;
-    check.dispatchEvent(new Event('change'));
+    pildora('Estado', 'Disponibles').click();
     peticion = peticionUnidades();
     expect(peticion.request.params.get('tipoId')).toBe('2');
     expect(peticion.request.params.get('estado')).toBe('DISPONIBLE');
@@ -289,14 +306,11 @@ describe('Catalogo (pantalla)', () => {
 
   it('CA-7: volver a "Todos" quita el filtro de tipo', async () => {
     await abrirPantalla();
-    const select = html().querySelector('select')!;
 
-    select.value = '2';
-    select.dispatchEvent(new Event('change'));
+    pildora('Tipo de equipo', 'Multímetro').click();
     expect(peticionUnidades().request.params.get('tipoId')).toBe('2');
     // la petición anterior se cancela al pedir otra, así que se responde la nueva
-    select.value = '';
-    select.dispatchEvent(new Event('change'));
+    pildora('Tipo de equipo', 'Todos').click();
     const peticion = peticionUnidades();
 
     expect(peticion.request.params.has('tipoId')).toBe(false);
@@ -306,9 +320,7 @@ describe('Catalogo (pantalla)', () => {
 
   it('al volver a entrar a la pantalla los filtros guardados en el servicio se limpian', async () => {
     await abrirPantalla();
-    const select = html().querySelector('select')!;
-    select.value = '2';
-    select.dispatchEvent(new Event('change'));
+    pildora('Tipo de equipo', 'Multímetro').click();
     peticionUnidades().flush({ number: 0, totalElements: 40, content: unidades(20) });
     await pintar();
     fixture.destroy();                                        // el usuario sale del catálogo
@@ -332,19 +344,351 @@ describe('Catalogo (pantalla)', () => {
   it('CA-10: sin resultados muestra un mensaje y los dos botones quedan deshabilitados', async () => {
     await abrirPantalla({ number: 0, totalElements: 0, content: [] });
 
-    expect(html().textContent).toContain('No hay equipos que coincidan');
+    expect(html().textContent).toContain('Aún no hay equipos en el catálogo');
     expect(filas().length).toBe(0);
     expect(boton('Anterior').disabled).toBe(true);
     expect(boton('Siguiente').disabled).toBe(true);
   });
 
-  it('accesibilidad: la tabla tiene título, las columnas tienen alcance y la paginación está nombrada', async () => {
+  it('accesibilidad: la lista tiene nombre, los grupos de píldoras están rotulados y la paginación está nombrada', async () => {
     await abrirPantalla();
 
-    expect(html().querySelector('caption')?.textContent).toContain('Equipos del catálogo');
-    expect(html().querySelectorAll('th[scope="col"]').length).toBe(3);
+    expect(html().querySelector('ul[aria-label="Equipos del catálogo"]')).not.toBeNull();
+    expect(html().querySelectorAll('[role="group"][aria-labelledby]').length).toBe(2);
+    expect(html().querySelector('label[for="buscar-equipo"]')?.textContent).toContain('Buscar por nombre');
     expect(html().querySelector('nav')?.getAttribute('aria-label')).toBe('Paginación del catálogo');
     expect(html().querySelector('[role="status"]')).not.toBeNull();
+  });
+
+  // ── Píldoras de estado y de tipo ──────────────────────────────
+  describe('filtros con píldoras', () => {
+    it('el usuario ve Todos, Disponibles, Prestados y No disponibles (nada de En revisión ni Fuera de servicio)', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+
+      expect(textosPildoras('Estado')).toEqual(['Todos', 'Disponibles', 'Prestados', 'No disponibles']);
+    });
+
+    it('el auxiliar ve además En revisión y Fuera de servicio, y no "No disponibles" (el servicio lo rechazaría)', async () => {
+      await conSesion(['auxiliar']);
+      await abrirPantalla();
+
+      expect(textosPildoras('Estado')).toEqual(
+        ['Todos', 'Disponibles', 'Prestados', 'En revisión', 'Fuera de servicio'],
+      );
+    });
+
+    it('cada píldora de estado lleva ícono además del texto', async () => {
+      await conSesion(['auxiliar']);
+      await abrirPantalla();
+
+      const botones = Array.from(html().querySelectorAll('[aria-labelledby="grupo-estado"] button'));
+      expect(botones.length).toBe(5);
+      for (const b of botones) {
+        expect(b.querySelector('svg use')?.getAttribute('href')).toMatch(/^#i-/);
+        expect(b.textContent!.trim().length).toBeGreaterThan(0);
+      }
+    });
+
+    it('el usuario envía el valor exacto de cada estado que conoce', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+
+      for (const [texto, estado] of [['Disponibles', 'DISPONIBLE'], ['Prestados', 'PRESTADA'], ['No disponibles', 'NO_DISPONIBLE']]) {
+        pildora('Estado', texto).click();
+        const peticion = peticionUnidades();
+        expect(peticion.request.params.get('estado')).toBe(estado);
+        expect(peticion.request.params.get('page')).toBe('0');
+        peticion.flush(pagina(0));
+        await pintar();
+      }
+    });
+
+    it('el usuario NUNCA envía EN_REVISION ni FUERA_DE_SERVICIO (el servicio respondería 400)', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+      const catalogo = fixture.componentInstance as unknown as { elegirEstado(e: string): void };
+
+      // Aunque algo intentara pedirlos, la pantalla no manda la petición.
+      catalogo.elegirEstado('EN_REVISION');
+      catalogo.elegirEstado('FUERA_DE_SERVICIO');
+      http.expectNone((r) => r.url === urlUnidades);
+      expect(html().textContent).not.toContain('Fuera de servicio');
+    });
+
+    it('sin sesión se ofrecen solo los estados del usuario', async () => {
+      await abrirPantalla();
+
+      expect(textosPildoras('Estado')).toEqual(['Todos', 'Disponibles', 'Prestados', 'No disponibles']);
+    });
+
+    it('el auxiliar envía EN_REVISION y FUERA_DE_SERVICIO exactos', async () => {
+      await conSesion(['auxiliar']);
+      await abrirPantalla();
+
+      pildora('Estado', 'En revisión').click();
+      let peticion = peticionUnidades();
+      expect(peticion.request.params.get('estado')).toBe('EN_REVISION');
+      peticion.flush(pagina(0));
+      await pintar();
+
+      pildora('Estado', 'Fuera de servicio').click();
+      peticion = peticionUnidades();
+      expect(peticion.request.params.get('estado')).toBe('FUERA_DE_SERVICIO');
+      peticion.flush(pagina(0));
+    });
+
+    it('solo hay una píldora activa a la vez y la activa lo dice con aria-pressed', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+      expect(activa('Estado')).toEqual(['Todos']);
+
+      pildora('Estado', 'Prestados').click();
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+      expect(activa('Estado')).toEqual(['Prestados']);
+      expect(pildora('Estado', 'Todos').getAttribute('aria-pressed')).toBe('false');
+
+      pildora('Estado', 'Disponibles').click();
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+      expect(activa('Estado')).toEqual(['Disponibles']);
+
+      pildora('Estado', 'Todos').click();
+      const peticion = peticionUnidades();
+      expect(peticion.request.params.has('estado')).toBe(false);
+      peticion.flush(pagina(0));
+      await pintar();
+      expect(activa('Estado')).toEqual(['Todos']);
+    });
+
+    it('elegir un estado desde otra página vuelve a la página 1', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+      await irA(2);
+
+      pildora('Estado', 'Prestados').click();
+      const peticion = peticionUnidades();
+      expect(peticion.request.params.get('page')).toBe('0');
+      peticion.flush(pagina(0));
+    });
+
+    it('volver a pulsar la píldora que ya está activa no repite la consulta', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+
+      pildora('Estado', 'Todos').click();
+      pildora('Tipo de equipo', 'Todos').click();
+      http.expectNone((r) => r.url === urlUnidades);
+    });
+
+    it('las píldoras de tipo salen de la lista de tipos y la elegida queda marcada', async () => {
+      await abrirPantalla();
+      expect(textosPildoras('Tipo de equipo')).toEqual(['Todos', 'Osciloscopio', 'Multímetro']);
+      expect(activa('Tipo de equipo')).toEqual(['Todos']);
+
+      pildora('Tipo de equipo', 'Osciloscopio').click();
+      const peticion = peticionUnidades();
+      expect(peticion.request.params.get('tipoId')).toBe('1');
+      peticion.flush(pagina(0));
+      await pintar();
+
+      expect(activa('Tipo de equipo')).toEqual(['Osciloscopio']);
+    });
+
+    it('si no se pudieron traer los tipos, queda solo "Todos" y el catálogo sigue funcionando', async () => {
+      fixture = TestBed.createComponent(Catalogo);
+      fixture.detectChanges();
+      http.expectOne(urlTipos).flush('', { status: 500, statusText: 'Server Error' });
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+
+      expect(textosPildoras('Tipo de equipo')).toEqual(['Todos']);
+      expect(filas().length).toBe(20);
+    });
+
+    it('arriba se ve cuántos equipos hay: "Mostrando X de Y equipos"', async () => {
+      await abrirPantalla();
+
+      expect(html().querySelector('.conteo')?.textContent).toContain('Mostrando 20 de 120 equipos');
+    });
+  });
+
+  // ── Tarjetas ───────────────────────────────────────────────────
+  describe('tarjetas', () => {
+    it('cada tarjeta muestra ícono del tipo, tipo, inventario y estado con ícono y texto', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      const tarjeta = filas()[0];
+      expect(tarjeta.querySelector('.equipo-icono use')?.getAttribute('href')).toBe('#e-multimetro');
+      expect(tarjeta.querySelector('.equipo-tipo')?.textContent).toBe('Multímetro');
+      expect(tarjeta.querySelector('.mono')?.textContent).toBe('MULT-001');
+      expect(tarjeta.querySelector('.etiqueta--disponible')?.textContent?.trim()).toBe('Disponible');
+      expect(tarjeta.querySelector('.etiqueta use')?.getAttribute('href')).toBe('#i-ok');
+    });
+
+    it('un tipo sin ícono propio usa el genérico', async () => {
+      const raro: Unidad = { ...unidades(1)[0], tipo: { ...TIPOS[0], nombre: 'Soldador' } };
+      await abrirPantalla({ number: 0, totalElements: 1, content: [raro] });
+
+      expect(filas()[0].querySelector('.equipo-icono use')?.getAttribute('href')).toBe('#i-equipo');
+    });
+
+    it('el botón Solicitar aparece solo si eres usuario Y la unidad está Disponible', async () => {
+      const mezcla: Unidad[] = (['DISPONIBLE', 'PRESTADA', 'EN_REVISION', 'FUERA_DE_SERVICIO', 'NO_DISPONIBLE'] as const)
+        .map((estado, i) => ({ ...unidades(1, i + 1)[0], estado }));
+      await conSesion(['usuario']);
+      await abrirPantalla({ number: 0, totalElements: 5, content: mezcla });
+
+      const conBoton = Array.from(filas()).map((f) => f.querySelector('button.principal') !== null);
+      expect(conBoton).toEqual([true, false, false, false, false]);
+    });
+
+    it('el auxiliar no ve Solicitar ni siquiera en unidades Disponibles', async () => {
+      await conSesion(['auxiliar']);
+      await abrirPantalla({ number: 0, totalElements: 1, content: unidades(1) });
+
+      expect(filas()[0].querySelector('button')).toBeNull();
+    });
+
+    it('mientras carga muestra esqueletos de tarjetas ocultos para el lector de pantalla', async () => {
+      iniciar();
+      await pintar();
+
+      const esqueletos = html().querySelectorAll('.esqueleto-tarjeta');
+      expect(esqueletos.length).toBeGreaterThan(0);
+      expect(esqueletos[0].closest('[aria-hidden="true"]')).not.toBeNull();
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+      expect(html().querySelectorAll('.esqueleto-tarjeta').length).toBe(0);
+    });
+
+    it('un error se ve como aviso con el mensaje y el botón Reintentar', async () => {
+      iniciar();
+      peticionUnidades().error(new ProgressEvent('error'), { status: 0 });
+      await pintar();
+
+      expect(html().querySelector('[role="alert"] .aviso--error')?.textContent).toContain('No hay conexión');
+      expect(boton('Reintentar')).toBeTruthy();
+      expect(html().querySelectorAll('.esqueleto-tarjeta').length).toBe(0);
+    });
+  });
+
+  // ── Vista de lista (solo auxiliar) ─────────────────────────────
+  describe('vista de lista', () => {
+    const conmutador = (texto: string) =>
+      Array.from(html().querySelectorAll('[aria-label="Forma de ver los equipos"] button'))
+        .find((b) => b.textContent?.includes(texto)) as HTMLButtonElement;
+
+    it('el usuario no ve el conmutador: siempre son tarjetas', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+
+      expect(html().querySelector('[aria-label="Forma de ver los equipos"]')).toBeNull();
+      expect(html().querySelector('table')).toBeNull();
+    });
+
+    it('el auxiliar empieza en tarjetas y puede pasar a una tabla accesible y volver', async () => {
+      await conSesion(['auxiliar']);
+      await abrirPantalla();
+      expect(conmutador('Tarjetas').getAttribute('aria-pressed')).toBe('true');
+      expect(html().querySelector('table')).toBeNull();
+
+      conmutador('Lista').click();
+      await pintar();
+      expect(conmutador('Lista').getAttribute('aria-pressed')).toBe('true');
+      expect(conmutador('Tarjetas').getAttribute('aria-pressed')).toBe('false');
+      expect(filasTabla().length).toBe(20);
+      expect(html().querySelector('caption')?.textContent).toContain('Equipos del catálogo');
+      expect(html().querySelectorAll('th[scope="col"]').length).toBe(3);
+      expect(filasTabla()[0].textContent).toContain('MULT-001');
+      expect(filasTabla()[0].textContent).toContain('Disponible');
+
+      conmutador('Tarjetas').click();
+      await pintar();
+      expect(filas().length).toBe(20);
+      expect(html().querySelector('table')).toBeNull();
+    });
+  });
+
+  // ── Quitar filtros ─────────────────────────────────────────────
+  describe('quitar filtros', () => {
+    it('sin resultados y con filtros: muestra el mensaje cordial y "Quitar filtros" limpia estado, tipo y búsqueda', async () => {
+      await conSesion(['usuario']);
+      await abrirPantalla();
+
+      pildora('Estado', 'Prestados').click();
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+      pildora('Tipo de equipo', 'Osciloscopio').click();
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+
+      vi.useFakeTimers();
+      const caja = html().querySelector('input[type=search]') as HTMLInputElement;
+      caja.value = 'zzz';
+      caja.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(300);
+      const vacia = peticionUnidades();
+      expect(vacia.request.params.get('nombre')).toBe('zzz');
+      vacia.flush({ number: 0, totalElements: 0, content: [] });
+      vi.useRealTimers();
+      await pintar();
+
+      expect(html().querySelector('.estado-vacio')?.textContent).toContain('No encontramos equipos con esos filtros.');
+      expect(html().querySelector('.estado-vacio use')?.getAttribute('href')).toBe('#arte-vacio');
+
+      boton('Quitar filtros').click();
+      const peticion = peticionUnidades();
+      expect(peticion.request.params.has('estado')).toBe(false);
+      expect(peticion.request.params.has('tipoId')).toBe(false);
+      expect(peticion.request.params.has('nombre')).toBe(false);
+      expect(peticion.request.params.get('page')).toBe('0');
+      peticion.flush(pagina(0));
+      await pintar();
+
+      expect(caja.value).toBe('');
+      expect(activa('Estado')).toEqual(['Todos']);
+      expect(activa('Tipo de equipo')).toEqual(['Todos']);
+      expect(filas().length).toBe(20);
+    });
+
+    it('con resultados y algún filtro, "Quitar filtros" también está junto al conteo; sin filtros no aparece', async () => {
+      await abrirPantalla();
+      expect(Array.from(html().querySelectorAll('button')).some((b) => b.textContent?.includes('Quitar filtros'))).toBe(false);
+
+      pildora('Estado', 'Prestados').click();
+      peticionUnidades().flush(pagina(0));
+      await pintar();
+
+      boton('Quitar filtros').click();
+      expect(peticionUnidades().request.params.has('estado')).toBe(false);
+      http.match((r) => r.url === urlUnidades).forEach((r) => r.flush(pagina(0)));
+    });
+
+    it('tras quitar los filtros se puede volver a buscar el mismo texto', async () => {
+      await abrirPantalla();
+      vi.useFakeTimers();
+      const caja = html().querySelector('input[type=search]') as HTMLInputElement;
+      caja.value = 'multi';
+      caja.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(300);
+      peticionUnidades().flush(pagina(0));
+      fixture.detectChanges();                                // con el reloj simulado no se espera a whenStable
+
+      boton('Quitar filtros').click();
+      peticionUnidades().flush(pagina(0));
+      vi.advanceTimersByTime(300);                            // la pausa de la búsqueda que se canceló no pide nada
+      http.expectNone((r) => r.url === urlUnidades);
+
+      caja.value = 'multi';
+      caja.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(300);
+      const peticion = peticionUnidades();
+      expect(peticion.request.params.get('nombre')).toBe('multi');
+      peticion.flush(pagina(0));
+    });
   });
 
   // ── Actualización automática: la pantalla la enciende al abrirse y la apaga al cerrarse ──
@@ -359,6 +703,25 @@ describe('Catalogo (pantalla)', () => {
 
     fixture.destroy();                        // la persona cambia de pantalla
     expect(apagar.mock.calls.length).toBe(antes + 1);
+  });
+
+  it('la actualización automática cambia los datos sin mostrar esqueletos ni quitar las tarjetas', () => {
+    vi.useFakeTimers();                                       // antes de abrir: así el temporizador del servicio es simulado
+    iniciar();
+    peticionUnidades().flush(pagina(0));
+    fixture.detectChanges();
+    expect(filas().length).toBe(20);
+
+    vi.advanceTimersByTime(2000);
+    const refresco = peticionUnidades();
+    fixture.detectChanges();
+    expect(filas().length).toBe(20);                          // sigue la lista mientras se consulta
+    expect(html().querySelectorAll('.esqueleto-tarjeta').length).toBe(0);
+
+    refresco.flush({ number: 0, totalElements: 120, content: unidades(20).map((u) => ({ ...u, estado: 'PRESTADA' as const })) });
+    fixture.detectChanges();
+    expect(filas()[0].textContent).toContain('Prestada');
+    expect(html().querySelectorAll('.esqueleto-tarjeta').length).toBe(0);
   });
 
   // ── Solicitar una unidad (SCRUM-35) ──────────────────────────
@@ -381,7 +744,7 @@ describe('Catalogo (pantalla)', () => {
 
       expect(botonesSolicitar().length).toBe(2);
       expect(filas()[2].querySelector('button')).toBeNull();
-      expect(html().querySelectorAll('th[scope="col"]').length).toBe(4);
+      expect(filas()[2].textContent).toContain('Prestada');
     });
 
     it('accesibilidad: cada botón dice a qué unidad se refiere', async () => {
@@ -396,7 +759,6 @@ describe('Catalogo (pantalla)', () => {
       await abrirPantalla();
 
       expect(botonesSolicitar().length).toBe(0);
-      expect(html().querySelectorAll('th[scope="col"]').length).toBe(3);
     });
 
     it('sin sesión tampoco hay botones', async () => {
