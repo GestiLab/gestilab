@@ -1,0 +1,140 @@
+/* Pantalla de inicio de sesión de GestiLab. Usa los mismos colores que la aplicación
+   (cliente/src/styles.css) y sigue el modo claro/oscuro del sistema, como hace Keycloak. */
+
+:root {
+  --gl-fondo: #FBF8F3;
+  --gl-superficie: #FFFFFF;
+  --gl-campo: #FFFFFF;
+  --gl-linea: #E4DDCF;
+  --gl-linea-fuerte: #8F8778;
+  --gl-tinta: #15302F;
+  --gl-tinta-suave: #4A6361;
+  --gl-titulo: #0A3D3D;
+  --gl-marca: #0F6060;
+  --gl-marca-texto: #0D4F4F;
+  --gl-accion: #C2432A;
+  --gl-accion-hover: #A33621;
+  --gl-error-bg: #FBE3DE;
+  --gl-error-fg: #9A2A18;
+  --gl-reticula: rgba(15, 96, 96, .045);
+  --gl-sombra: 0 2px 4px rgba(13, 79, 79, .06), 0 14px 34px rgba(13, 79, 79, .12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gl-fondo: #0D1A1A;
+    --gl-superficie: #142625;
+    --gl-campo: #1B302F;
+    --gl-linea: #2A4140;
+    --gl-linea-fuerte: #6F8886;
+    --gl-tinta: #E6F1EF;
+    --gl-tinta-suave: #A9BDBB;
+    --gl-titulo: #E9F6F4;
+    --gl-marca: #5CC4C0;
+    --gl-marca-texto: #A8E6E1;
+    --gl-error-bg: #4A1F19;
+    --gl-error-fg: #FFAC9C;
+    --gl-reticula: rgba(92, 196, 192, .05);
+    --gl-sombra: 0 2px 4px rgba(0, 0, 0, .35), 0 14px 34px rgba(0, 0, 0, .4);
+  }
+}
+
+/* Fondo: papel milimetrado muy tenue, igual que la aplicación */
+html, body, .pf-v5-c-login {
+  background-color: var(--gl-fondo) !important;
+  background-image:
+    linear-gradient(var(--gl-reticula) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gl-reticula) 1px, transparent 1px) !important;
+  background-size: 28px 28px !important;
+  color: var(--gl-tinta);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Marca arriba de la tarjeta: logo + nombre */
+#kc-header-wrapper {
+  display: flex; align-items: center; justify-content: center; gap: .75rem;
+  font-size: 1.5rem; font-weight: 700; letter-spacing: 0; text-transform: none;
+  color: var(--gl-titulo);
+}
+#kc-header-wrapper::before {
+  content: ""; width: 2.5rem; height: 2.5rem; flex: none;
+  background: url("../img/logo.svg") center / contain no-repeat;
+}
+
+/* Una sola columna centrada: marca arriba, tarjeta debajo (también en pantallas anchas) */
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 34rem);
+  grid-template-areas: "header" "main" "footer";
+  justify-content: center;
+  row-gap: 1.5rem;
+}
+.pf-v5-c-login__header { padding-block: 0; margin: 0; }
+
+/* Tarjeta */
+.pf-v5-c-login__main {
+  background: var(--gl-superficie);
+  border: 1px solid var(--gl-linea);
+  border-radius: 28px;
+  box-shadow: var(--gl-sombra);
+  overflow: hidden;
+}
+#kc-page-title {
+  color: var(--gl-titulo);
+  font-size: 1.5rem; font-weight: 700; line-height: 1.2;
+}
+
+/* Espacios más compactos: la tarjeta no necesita tanto aire arriba y abajo */
+.pf-v5-c-login__main-header { padding-block-start: 2rem; padding-block-end: 0; margin-block-end: 0; }
+.pf-v5-c-login__main-body { padding-block: 1.25rem 2rem; }
+.pf-v5-c-form { --pf-v5-c-form--GridGap: 1rem; }
+.pf-v5-c-form__group.pf-m-action { margin-block-start: .25rem; }
+.pf-v5-c-login__container { padding-block: 2rem; }
+
+/* Etiquetas y campos */
+.pf-v5-c-form__label-text { color: var(--gl-tinta); font-weight: 600; }
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--gl-campo);
+  background-color: var(--gl-campo);
+  --pf-v5-c-form-control--BorderRadius: 12px;
+  border-radius: 12px;
+  color: var(--gl-tinta);
+}
+.pf-v5-c-form-control input {
+  background-color: transparent;
+  color: var(--gl-tinta);
+  min-height: 2.75rem;
+}
+.pf-v5-c-form-control::before { border: 1px solid var(--gl-linea-fuerte); border-radius: 12px; }
+.pf-v5-c-form-control::after { border-radius: 12px; }
+.pf-v5-c-form-control:focus-within::after { border: 2px solid var(--gl-marca); }
+
+/* Botón principal: el mismo coral de la acción principal de la aplicación */
+.pf-v5-c-button.pf-m-primary {
+  background-color: var(--gl-accion);
+  color: #fff;
+  border-radius: 999px;
+  min-height: 2.75rem;
+  font-weight: 650;
+}
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus { background-color: var(--gl-accion-hover); }
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--m-control--BackgroundColor: var(--gl-campo);
+  background-color: var(--gl-campo);
+  color: var(--gl-tinta-suave);
+  border-radius: 0 12px 12px 0;
+}
+.pf-v5-c-button.pf-m-control::after { border-color: var(--gl-linea-fuerte); border-radius: 0 12px 12px 0; }
+
+/* Enlaces y textos secundarios */
+a, .pf-v5-c-login__main-footer-band a { color: var(--gl-marca-texto); }
+.pf-v5-c-login__main-footer-band { background: transparent; color: var(--gl-tinta-suave); }
+
+/* Mensajes de error: color + borde, nunca solo color */
+.pf-v5-c-alert.pf-m-danger, .pf-v5-c-helper-text__item.pf-m-error {
+  color: var(--gl-error-fg);
+}
+.pf-v5-c-alert.pf-m-danger { background: var(--gl-error-bg); border-radius: 12px; }
+
+/* Foco visible */
+:focus-visible { outline: 3px solid var(--gl-marca); outline-offset: 2px; }

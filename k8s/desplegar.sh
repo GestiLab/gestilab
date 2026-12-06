@@ -43,6 +43,15 @@ kc apply -f "$RAIZ/k8s/namespace.yaml" >/dev/null
 kc -n "$NS" create configmap keycloak-realm \
   --from-file=gestilab-realm.json="$RAIZ/keycloak/gestilab-realm.json" \
   --dry-run=client -o yaml | kc apply -f - >/dev/null
+# El tema de inicio de sesión también vive en keycloak/ (el mismo que usa keycloak/compose.yml)
+TEMA="$RAIZ/keycloak/temas/gestilab/login"
+kc -n "$NS" create configmap keycloak-tema \
+  --from-file=theme.properties="$TEMA/theme.properties" \
+  --from-file=messages_es.properties="$TEMA/messages/messages_es.properties" \
+  --from-file=messages_en.properties="$TEMA/messages/messages_en.properties" \
+  --from-file=gestilab.css="$TEMA/resources/css/gestilab.css" \
+  --from-file=logo.svg="$TEMA/resources/img/logo.svg" \
+  --dry-run=client -o yaml | kc apply -f - >/dev/null
 # Un Job no se puede modificar: se recrea (crear el bucket es idempotente)
 kc -n "$NS" delete job crear-bucket-fotos --ignore-not-found >/dev/null
 kc apply -k "$RAIZ/k8s/" >/dev/null
