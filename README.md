@@ -30,6 +30,7 @@ GestiLab utiliza una arquitectura de dos microservicios independientes, cada uno
 flowchart LR
     UI["Cliente Angular"] -->|HTTP| P["prestamos-service"]
     P -->|"GET /unidades/{id}"| I["inventario-service"]
+    UI -->|"HTTP (catálogo y administración)"| I
     P -.->|"Evento UnidadCambioDeEstado"| B[("Corredor de mensajes")]
     B -.-> I
     P --- PDB[("BD de préstamos")]
@@ -167,11 +168,13 @@ GitHub Actions ejecuta automáticamente el workflow `CI - GestiLab` en cada push
 
 El job `test` compila ambos servicios y ejecuta sus pruebas mediante Maven.
 
-**Resultados de las pruebas locales:**
+**Resultados históricos de la primera configuración del CI (Sprint 1):**
 
 - Inventario: 5 pruebas aprobadas.
 - Préstamos: 7 pruebas aprobadas.
 - Total: 12 pruebas aprobadas, sin fallos ni errores.
+
+Las cifras actuales están en el [resumen de cobertura](docs/cobertura/resumen.md).
 
 El job `docker-build` construye las imágenes de ambos servicios cuando las pruebas finalizan correctamente, levanta cada contenedor contra un PostgreSQL de servicio y verifica que `/salud` responda. Las imágenes no se publican en ningún registro.
 
@@ -216,7 +219,8 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
 
 ### Puesta en marcha
 
-1. Instala Git, Docker con Docker Compose, Node.js 24 con npm y Java 21 si vas a ejecutar la prueba de humo. Clona el repositorio y entra en su raíz:
+1. Instala Git, Docker con Docker Compose, Python 3 (para comprobar los tokens), Node.js 24 con npm
+   y Java 21 si vas a ejecutar la prueba de humo. Clona el repositorio y entra en su raíz:
 
    ```bash
    git clone https://github.com/GestiLab/gestilab.git
@@ -234,12 +238,25 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
    ```bash
    docker compose up -d --build --wait
    ```
+   Si el comando termina con error, revisa primero el estado y el registro del servicio que falló:
+   ```bash
+   docker compose ps -a
+   docker compose logs <servicio>
+   ```
+   Si el registro avanza sin errores (por ejemplo, Keycloak importando el realm en un equipo muy
+   cargado), el servicio solo superó el tiempo de su healthcheck: repite el mismo comando, que
+   conserva lo ya iniciado. Si el registro muestra un error, corrígelo antes de repetir.
 
 3. Ejecuta `docker compose ps -a`. Los dos microservicios deben estar saludables y `seaweedfs-init` debe terminar con código 0. Comprueba también `http://localhost:8081/salud` y `http://localhost:8091/salud`, y los tokens de prueba de Keycloak:
 
    ```bash
    python3 keycloak/verificar_tokens.py
    ```
+
+   En Windows (PowerShell) usa `python keycloak\verificar_tokens.py`, o `py keycloak\verificar_tokens.py`
+   si instalaste Python desde python.org. Este script y el cliente Angular usan los puertos por omisión
+   (Keycloak en 8180 y las API en 8080 y 8090); si los cambias en `.env`, la prueba de humo se
+   configura con sus variables `HUMO_*`.
 
    Desde la raíz, inicia Angular:
 
@@ -259,11 +276,14 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
    Son valores de ejemplo del [realm de desarrollo](keycloak/README.md) y solo sirven en el entorno local.
    El despliegue público usa otras cuentas, que no se publican en el repositorio.
 
-4. Para detener conservando los datos de las bases y el realm:
+4. Con todo en marcha, ejecuta la [prueba de humo](#prueba-de-humo-local) antes de detener el sistema.
+
+5. Para detener conservando los datos de las bases y el realm:
    ```bash
    docker compose down
    ```
    > Si actualizas `keycloak/gestilab-realm.json` y necesitas reimportarlo desde cero, usa `docker compose down -v`.
+   > **Cuidado:** `-v` elimina los volúmenes, es decir, todos los datos de las bases, el realm, RabbitMQ y las fotografías.
 
 ### Puertos de la infraestructura
 
@@ -345,8 +365,8 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 
 | Requisito | Procedimiento | Resultado disponible |
 |---|---|---|
-| RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | [Medición provisional](docs/mediciones/rq-01/resultados/resumen.md). Falta la corrida oficial sobre la etiqueta del `main` de entrega. |
-| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | Pendiente de la corrida final sobre el `main` de entrega. |
+| RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | **Provisional** ([resultados](docs/mediciones/rq-01/resultados/resumen.md), etiqueta `rq01-base-provisional`, commit `5991a0e`): 0 archivos modificados en `prestamos-service`, 0 archivos de código en `inventario-service`, 0 registros de datos nuevos, tipo operativo en 0,0 min y préstamo de 5 días con autorización correcto. Falta la corrida oficial sobre la etiqueta del `main` de entrega. |
+| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | Pendiente de la corrida final sobre el `main` de entrega. La cobertura del dominio está en el [resumen de cobertura](docs/cobertura/resumen.md). |
 | RQ-03 Seguridad | [Medir RQ-03](docs/mediciones/rq-03/README.md) | [Cumple los seis criterios](docs/mediciones/rq-03/resultados/informe.md): 11 de 11 rutas del auxiliar con 403, 16 de 16 filas de la matriz y 17 de 17 peticiones sin token válido con 401. |
 
 ### Despliegue
@@ -359,12 +379,24 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 | Keycloak (emisor) | `https://desktop-sllfeu5.tail95e132.ts.net/realms/gestilab` |
 
 El workflow de Cloudflare Pages compila el cliente con estas tres URL, guardadas como variables
-del repositorio, y comprueba que el compilado no apunte a `localhost`. Las API y Keycloak se
-sirven desde el clúster kind del equipo a través de un proxy HTTPS, que solo expone esas rutas.
-Por eso responden únicamente mientras ese equipo está encendido.
-El [procedimiento de Kubernetes](k8s/README.md) describe el clúster local con kind. La configuración
-del proxy y del túnel públicos aún no está en el repositorio: se versionará con
-[SCRUM-42](https://correounivalle-team-r96sqd9l.atlassian.net/browse/SCRUM-42).
+del repositorio, y comprueba que el compilado no apunte a `localhost`.
+
+El backend (los dos servicios, sus bases PostgreSQL, Keycloak, RabbitMQ y SeaweedFS) corre en el
+clúster kind de un equipo del grupo, según el [procedimiento de Kubernetes](k8s/README.md). Un
+proxy Nginx dentro del clúster publica solo las dos API y el realm `gestilab`: la administración
+de Keycloak, las bases, RabbitMQ y SeaweedFS responden 404 desde fuera. Tailscale Funnel lleva el
+HTTPS público hasta ese proxy mediante `kubectl port-forward`. Las API solo aceptan el origen de
+Pages (CORS) y el cliente inicia sesión con código de autorización y PKCE. El despliegue público
+tiene sus propias cuentas de demostración; sus contraseñas no se publican en el repositorio.
+
+Limitaciones actuales del alojamiento:
+
+- Responde solo mientras ese equipo está encendido y con el `port-forward` activo; tras un
+  reinicio hay que volver a levantar el clúster, el `port-forward` y el túnel.
+- La configuración del proxy, del realm público y del túnel aún no está en el repositorio:
+  se versionará con [SCRUM-42](https://correounivalle-team-r96sqd9l.atlassian.net/browse/SCRUM-42).
+  Hasta entonces este despliegue no es reproducible solo con el repositorio.
+- Un clúster en la nube queda fuera del alcance del proyecto.
 
 ## Equipo
 
