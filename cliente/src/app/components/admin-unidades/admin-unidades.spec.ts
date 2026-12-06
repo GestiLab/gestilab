@@ -79,8 +79,14 @@ describe('AdminUnidades (pantalla)', () => {
 
   it('muestra cada unidad con su tipo, su estado legible y sus observaciones', async () => {
     await abrir();
-    const celdas = Array.from(html().querySelectorAll('tbody td')).slice(0, 4).map((c) => c.textContent?.trim());
-    expect(celdas).toEqual(['MUL-005', 'Multímetro', 'Disponible', 'Buen estado']);
+    const tarjeta = html().querySelector('.unidad')!;
+    const texto = (selector: string) => tarjeta.querySelector(selector)?.textContent?.trim();
+    expect([texto('.inventario'), texto('.tipo-nombre'), texto('.etiqueta'), texto('.observaciones')])
+      .toEqual(['MUL-005', 'Multímetro', 'Disponible', 'Buen estado']);
+    expect(tarjeta.querySelector('.inventario')?.classList).toContain('mono');
+    expect(tarjeta.querySelector('.etiqueta')?.classList).toContain('etiqueta--disponible');
+    expect(tarjeta.querySelector('.etiqueta .icono')).not.toBeNull();
+    expect(tarjeta.querySelector('.medalla use')?.getAttribute('href')).toBe('#e-multimetro');
   });
 
   it('CA-3: crea la unidad con su tipo y la muestra en la lista', async () => {
@@ -99,7 +105,7 @@ describe('AdminUnidades (pantalla)', () => {
     responder([UNIDAD, creada]);
     await pintar();
 
-    expect(html().querySelector('tbody')?.textContent).toContain('CAM-900');
+    expect(html().querySelector('.unidades')?.textContent).toContain('CAM-900');
     expect(html().querySelector('[role="status"]')?.textContent).toContain('Unidad "CAM-900" guardada.');
     expect(html().querySelector('form')).toBeNull();
   });
@@ -115,7 +121,7 @@ describe('AdminUnidades (pantalla)', () => {
 
     expect(html().querySelector('form [role="alert"]')?.textContent).toContain('Ya existe una unidad');
     expect(campo('numeroInventario').value).toBe('MUL-005');
-    expect(html().querySelectorAll('tbody tr').length).toBe(1);
+    expect(html().querySelectorAll('.unidad').length).toBe(1);
   });
 
   it('CA-5: edita estado y observaciones, y el selector no ofrece prestada', async () => {
@@ -134,7 +140,7 @@ describe('AdminUnidades (pantalla)', () => {
     peticion.flush(editada);
     responder([editada]);
     await pintar();
-    expect(html().querySelector('tbody')?.textContent).toContain('En revisión');
+    expect(html().querySelector('.unidades')?.textContent).toContain('En revisión');
   });
 
   it('CA-5: la lista decía disponible, pero ya está prestada: el estado es fijo y se reenvía igual', async () => {
@@ -213,10 +219,10 @@ describe('AdminUnidades (pantalla)', () => {
 
   it('filtra por tipo y estado, y al crear una unidad los filtros vuelven a Todos', async () => {
     await abrir();
-    const [tipo, estado] = Array.from(html().querySelectorAll<HTMLSelectElement>('.filtros select'));
+    const tipo = html().querySelector<HTMLSelectElement>('.filtros select')!;
     elegir(tipo, 'Cámara');
     responder([]);
-    elegir(estado, 'Prestada');
+    await pulsar('Prestadas');
     const peticion = listado();
     expect(peticion.request.params.get('tipoId')).toBe('2');
     expect(peticion.request.params.get('estado')).toBe('PRESTADA');
@@ -230,7 +236,93 @@ describe('AdminUnidades (pantalla)', () => {
     responder([UNIDAD]);
     await pintar();
     expect(tipo.value).toBe('');
-    expect(estado.value).toBe('');
+    expect(boton('Todas').getAttribute('aria-pressed')).toBe('true');
+    expect(boton('Prestadas').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('las píldoras de estado marcan la activa, piden ese estado y Todas lo quita', async () => {
+    await abrir();
+    const nombres = Array.from(html().querySelectorAll('.pildoras button')).map((b) => b.textContent?.trim());
+    expect(nombres).toEqual(['Todas', 'Disponibles', 'Prestadas', 'En revisión', 'Fuera de servicio']);
+    expect(boton('Todas').getAttribute('aria-pressed')).toBe('true');
+
+    await pulsar('En revisión');
+    const revision = listado();
+    expect(revision.request.params.get('estado')).toBe('EN_REVISION');
+    revision.flush({ content: [], totalElements: 0, number: 0 });
+    await pintar();
+    expect(boton('En revisión').getAttribute('aria-pressed')).toBe('true');
+    expect(boton('Todas').getAttribute('aria-pressed')).toBe('false');
+
+    await pulsar('Todas');
+    const todas = listado();
+    expect(todas.request.params.has('estado')).toBe(false);
+    todas.flush({ content: [UNIDAD], totalElements: 1, number: 0 });
+  });
+
+  it('volver a pulsar la píldora activa no repite la petición', async () => {
+    await abrir();
+    await pulsar('Todas');
+    http.expectNone((r) => r.method === 'GET' && r.url === url);
+  });
+
+  it('sin resultados por los filtros ofrece Ver todas, que los quita', async () => {
+    await abrir();
+    await pulsar('Prestadas');
+    responder([]);
+    await pintar();
+    expect(html().querySelector('.estado-vacio')?.textContent).toContain('No hay unidades que coincidan');
+    await pulsar('Ver todas');
+    const peticion = listado();
+    expect(peticion.request.params.has('estado')).toBe(false);
+    peticion.flush({ content: [UNIDAD], totalElements: 1, number: 0 });
+    await pintar();
+    expect(html().querySelectorAll('.unidad').length).toBe(1);
+    expect(boton('Todas').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sin unidades invita a registrar la primera y abre el formulario', async () => {
+    await abrir([]);
+    expect(html().querySelector('.estado-vacio use')?.getAttribute('href')).toBe('#arte-vacio');
+    expect(boton('Nueva unidad')).toBeUndefined();
+    await pulsar('Registrar la primera unidad');
+    expect(html().querySelector('form')).not.toBeNull();
+    expect(document.activeElement).toBe(campo('tipoEquipoId'));
+  });
+
+  it('mientras carga muestra esqueletos y los anuncia', async () => {
+    fixture = TestBed.createComponent(AdminUnidades);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    expect(html().querySelectorAll('.esqueleto').length).toBeGreaterThan(0);
+    expect(html().querySelector('[role="status"]')?.textContent).toContain('Cargando unidades…');
+    http.expectOne(`${environment.apiUrl}/tipos-equipo`).flush(TIPOS);
+    responder([UNIDAD]);
+    await pintar();
+    expect(html().querySelectorAll('.esqueleto').length).toBe(0);
+  });
+
+  it('el formulario tiene etiquetas, ayuda enlazada y errores con ícono junto al campo', async () => {
+    await abrir();
+    await pulsar('Nueva unidad');
+    for (const [id, control, ayuda] of [
+      ['unidad-tipo', 'tipoEquipoId', 'ayuda-tipoEquipoId'],
+      ['unidad-inventario', 'numeroInventario', 'ayuda-numeroInventario'],
+      ['unidad-estado', 'estado', 'ayuda-estado'],
+      ['unidad-observaciones', 'observaciones', 'ayuda-observaciones'],
+    ]) {
+      expect(html().querySelector(`label[for="${id}"]`)).not.toBeNull();
+      expect(campo(control).getAttribute('aria-describedby')).toContain(ayuda);
+    }
+    expect(boton('Guardar').classList).toContain('principal');
+    await pulsar('Guardar');
+    http.expectOne({ method: 'POST', url }).flush({
+      mensaje: 'Datos de entrada inválidos',
+      errores: { numeroInventario: 'El número de inventario es obligatorio' },
+    }, { status: 400, statusText: 'Bad Request' });
+    await pintar();
+    expect(html().querySelector('#error-numeroInventario .icono')).not.toBeNull();
+    expect(campo('numeroInventario').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('pagina la lista', async () => {

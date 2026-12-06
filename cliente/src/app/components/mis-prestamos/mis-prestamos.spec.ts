@@ -1,5 +1,6 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MisPrestamos } from './mis-prestamos';
 import { environment } from '../../../environments/environment';
@@ -19,7 +20,10 @@ describe('MisPrestamos (pantalla)', () => {
   const url = `${environment.prestamosApiUrl}/prestamos`;
 
   const html = () => fixture.nativeElement as HTMLElement;
-  const filas = () => html().querySelectorAll('tbody tr');
+  const filas = () => Array.from(html().querySelectorAll('ul.rejilla-tarjetas > li'));
+  const texto = (elemento: Element) => elemento.textContent?.replace(/\s+/g, ' ').trim();
+  const titulo = (tarjeta: Element) => texto(tarjeta.querySelector('h3')!);
+  const etiqueta = (tarjeta: Element) => texto(tarjeta.querySelector('.etiqueta')!);
   const boton = (texto: string) =>
     Array.from(html().querySelectorAll('button')).find((b) => b.textContent?.includes(texto)) as HTMLButtonElement;
 
@@ -37,7 +41,7 @@ describe('MisPrestamos (pantalla)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [MisPrestamos],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -55,8 +59,9 @@ describe('MisPrestamos (pantalla)', () => {
     http.expectOne(url).flush([{ ...PRESTAMOS[0], estado: 'RECHAZADO' }]);
     await pintar();
 
-    const celdas = Array.from(filas()[0].querySelectorAll('td')).map((c) => c.textContent?.trim());
-    expect(celdas.slice(1)).toEqual(['Rechazado', '—']);
+    expect(etiqueta(filas()[0])).toBe('Rechazado');
+    expect(filas()[0].textContent).not.toContain('04/12/2026');
+    expect(filas()[0].querySelector('.plazo')).toBeNull();
   });
 
   it('muestra el número de inventario de cada unidad y no su identificador interno', async () => {
@@ -66,8 +71,8 @@ describe('MisPrestamos (pantalla)', () => {
     http.expectOne(urlUnidad(12)).flush({ id: 12, numeroInventario: 'MULT-012' });
     await pintar();
 
-    expect(filas()[0].querySelector('td')?.textContent?.trim()).toBe('CAM-001');
-    expect(filas()[1].querySelector('td')?.textContent?.trim()).toBe('MULT-012');
+    expect(titulo(filas()[0])).toBe('Unidad CAM-001');
+    expect(titulo(filas()[1])).toBe('Unidad MULT-012');
   });
 
   it('si inventario no responde, la lista se muestra igual con el identificador y sin error', async () => {
@@ -78,7 +83,7 @@ describe('MisPrestamos (pantalla)', () => {
     await pintar();
 
     expect(filas().length).toBe(2);
-    expect(filas()[0].querySelector('td')?.textContent?.trim()).toBe('31');
+    expect(titulo(filas()[0])).toBe('Unidad 31');
     expect(html().querySelector('[role="alert"]')?.textContent?.trim()).toBe('');
   });
 
@@ -88,9 +93,9 @@ describe('MisPrestamos (pantalla)', () => {
     await pintar();
 
     expect(filas().length).toBe(2);
-    expect(filas()[0].textContent).toContain('Pendiente de autorización');
+    expect(etiqueta(filas()[0])).toBe('Pendiente de autorización');
     expect(filas()[0].textContent).toContain('04/12/2026');
-    expect(filas()[1].textContent).toContain('Entregado');
+    expect(etiqueta(filas()[1])).toBe('Entregado');
     expect(filas()[1].textContent).toContain('27/11/2026');
     expect(html().textContent).not.toContain('PENDIENTE_AUTORIZACION');
   });
@@ -100,7 +105,54 @@ describe('MisPrestamos (pantalla)', () => {
     http.expectOne(url).flush([{ ...PRESTAMOS[1], estado: 'EN_REPARACION' }]);
     await pintar();
 
-    expect(filas()[0].textContent).toContain('EN_REPARACION');
+    expect(etiqueta(filas()[0])).toBe('EN_REPARACION');
+    expect(filas()[0].textContent).toContain('27/11/2026');
+  });
+
+  it('cada estado se explica con una frase simple y la etiqueta lleva ícono además del color', async () => {
+    abrir();
+    http.expectOne(url).flush([
+      { ...PRESTAMOS[0], id: 1, estado: 'PENDIENTE_AUTORIZACION' },
+      { ...PRESTAMOS[0], id: 2, estado: 'SOLICITADO' },
+      { ...PRESTAMOS[0], id: 3, estado: 'ENTREGADO' },
+      { ...PRESTAMOS[0], id: 4, estado: 'DEVUELTO' },
+      { ...PRESTAMOS[0], id: 5, estado: 'RECHAZADO' },
+    ]);
+    await pintar();
+
+    const frases = filas().map((f) => texto(f.querySelector('.ayuda')!));
+    expect(frases).toEqual([
+      'Esperando que el auxiliar apruebe tu solicitud.',
+      'Tu solicitud está lista. Pasa por el laboratorio a recoger el equipo.',
+      'Ya tienes el equipo contigo.',
+      'Ya lo devolviste. ¡Gracias!',
+      'No se aprobó esta solicitud.',
+    ]);
+    expect(filas().map(etiqueta)).toEqual(['Pendiente de autorización', 'Solicitado', 'Entregado', 'Devuelto', 'Rechazado']);
+    for (const fila of filas()) expect(fila.querySelector('.etiqueta app-icono')).not.toBeNull();
+  });
+
+  it('destaca "Devuelve el equipo antes del…" cuando tiene el equipo o está por recogerlo, y no cuando ya no aplica', async () => {
+    abrir();
+    http.expectOne(url).flush([
+      { ...PRESTAMOS[1], id: 1, estado: 'SOLICITADO' },
+      { ...PRESTAMOS[1], id: 2, estado: 'ENTREGADO' },
+      { ...PRESTAMOS[1], id: 3, estado: 'DEVUELTO' },
+      { ...PRESTAMOS[1], id: 4, estado: 'RECHAZADO' },
+      { ...PRESTAMOS[0], id: 5, estado: 'PENDIENTE_AUTORIZACION' },
+    ]);
+    await pintar();
+
+    const plazos = filas().map((f) => f.querySelector('.plazo') && texto(f.querySelector('.plazo')!));
+    expect(plazos).toEqual([
+      'Devuelve el equipo antes del 27/11/2026',
+      'Devuelve el equipo antes del 27/11/2026',
+      null,
+      null,
+      // Aún no tiene el equipo: se muestra solo como fecha prevista, sin la orden de devolver.
+      'Devolución prevista: 04/12/2026',
+    ]);
+    expect(filas()[1].querySelector('time')?.getAttribute('datetime')).toBe('2026-11-27');
   });
 
   it('anuncia cuántos préstamos tiene, en singular y en plural', async () => {
@@ -117,33 +169,49 @@ describe('MisPrestamos (pantalla)', () => {
     expect(html().querySelector('[role="status"]')?.textContent).not.toContain('préstamos');
   });
 
-  it('accesibilidad: la tabla está en una región con nombre y se puede desplazar con el teclado', async () => {
+  it('accesibilidad: los préstamos son una lista con nombre y cada tarjeta tiene su título', async () => {
     abrir();
     http.expectOne(url).flush(PRESTAMOS);
     await pintar();
 
-    const region = html().querySelector('.tabla');
-    expect(region?.getAttribute('role')).toBe('region');
-    expect(region?.getAttribute('aria-label')).toBe('Tabla de mis préstamos');
-    expect(region?.getAttribute('tabindex')).toBe('0');
+    const lista = html().querySelector('ul.rejilla-tarjetas');
+    expect(lista?.getAttribute('aria-label')).toBe('Mis préstamos');
+    expect(filas().every((f) => f.querySelector('h3'))).toBe(true);
+    expect(html().querySelector('table')).toBeNull();
   });
 
-  it('SCRUM-35 CA-5: mientras espera muestra "Cargando" y no hay tabla', async () => {
+  it('SCRUM-35 CA-5: mientras espera muestra "Cargando" con esqueletos y no hay lista', async () => {
     abrir();
     await pintar();
 
     expect(html().querySelector('[role="status"]')?.textContent).toContain('Cargando tus préstamos');
-    expect(html().querySelector('table')).toBeNull();
+    expect(html().querySelectorAll('.esqueleto').length).toBeGreaterThan(0);
+    expect(html().querySelector('ul.rejilla-tarjetas')).toBeNull();
     http.expectOne(url).flush(PRESTAMOS);
   });
 
-  it('con la lista vacía dice que no tiene préstamos', async () => {
+  it('con la lista vacía dice que no tiene préstamos y ofrece ir al catálogo', async () => {
     abrir();
     http.expectOne(url).flush([]);
     await pintar();
 
-    expect(html().querySelector('[role="status"]')?.textContent).toContain('No tienes préstamos');
-    expect(html().querySelector('table')).toBeNull();
+    const estado = html().querySelector('[role="status"]')!;
+    expect(estado.textContent).toContain('No tienes préstamos');
+    expect(texto(estado)).toContain('Aún no tienes préstamos. Cuando solicites un equipo, aparecerá aquí.');
+    expect(html().querySelector('ul.rejilla-tarjetas')).toBeNull();
+
+    const enlace = estado.querySelector('a') as HTMLAnchorElement;
+    expect(enlace.textContent).toContain('Ir al catálogo');
+    expect(enlace.getAttribute('href')).toBe('/catalogo');
+  });
+
+  it('con préstamos no muestra el estado vacío ni el enlace al catálogo', async () => {
+    abrir();
+    http.expectOne(url).flush(PRESTAMOS);
+    await pintar();
+
+    expect(html().querySelector('.estado-vacio')).toBeNull();
+    expect(html().querySelector('a[href="/catalogo"]')).toBeNull();
   });
 
   it('SCRUM-35 CA-5: si el servicio falla muestra un mensaje legible y "Reintentar" vuelve a pedir', async () => {
@@ -152,7 +220,7 @@ describe('MisPrestamos (pantalla)', () => {
     await pintar();
 
     expect(html().querySelector('[role="alert"]')?.textContent).toContain('No hay conexión con el servicio de préstamos');
-    expect(html().querySelector('table')).toBeNull();
+    expect(html().querySelector('ul.rejilla-tarjetas')).toBeNull();
 
     boton('Reintentar').click();
     http.expectOne(url).flush(PRESTAMOS);
@@ -172,13 +240,13 @@ describe('MisPrestamos (pantalla)', () => {
     http.expectOne(url).flush(PRESTAMOS);
   });
 
-  it('accesibilidad: la tabla tiene título, las columnas tienen alcance y hay una región de estado', async () => {
+  it('accesibilidad: hay un título, una región de estado y una de avisos siempre presentes', async () => {
     abrir();
     http.expectOne(url).flush(PRESTAMOS);
     await pintar();
 
-    expect(html().querySelector('caption')?.textContent).toContain('Mis préstamos');
-    expect(html().querySelectorAll('th[scope="col"]').length).toBe(3);
     expect(html().querySelector('h2')?.textContent).toContain('Mis préstamos');
+    expect(html().querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    expect(html().querySelector('[role="alert"]')).not.toBeNull();
   });
 });

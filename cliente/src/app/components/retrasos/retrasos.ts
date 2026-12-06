@@ -1,68 +1,95 @@
 import { Component, ElementRef, OnInit, inject, viewChild } from '@angular/core';
 import { RetrasosService } from '../../services/retrasos.service';
+import { Icono } from '../icono/icono';
+import { formatearFecha } from '../../utils/formato';
 
 // Este componente SOLO muestra lo que dice el servicio y le avisa lo que la persona hace.
 // Los días de retraso salen de la respuesta: aquí no se calcula nada con la fecha del navegador.
 @Component({
   selector: 'app-retrasos',
+  imports: [Icono],
   styles: [`
-    button { min-height: 44px; padding: 0 0.75rem; }
-    .tabla { overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; }
-    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; }
-    .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden;
-                   clip: rect(0 0 0 0); white-space: nowrap; }
+    .cifra-tarjeta { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-5); background: var(--e-retraso-bg); color: var(--e-retraso-fg); border-color: var(--e-error-borde); }
+    .cifra { font-size: clamp(2.6rem, 2rem + 3vw, 3.6rem); font-weight: 700; line-height: 1; letter-spacing: -0.03em; min-width: 1.2ch; }
+    .cifra-texto { display: flex; flex-direction: column; gap: var(--s-1); }
+    .cifra-texto strong { font-size: var(--t-lg); line-height: 1.25; }
+    .cifra-texto span { font-size: var(--t-sm); }
+    .retraso { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-5); }
+    .retraso .tarjeta-cabecera { align-items: center; }
+    .tarjeta-titulos p { margin: 0; font-size: var(--t-xs); color: var(--c-tinta-suave); }
+    .datos { display: grid; gap: var(--s-2); margin: 0; font-size: var(--t-sm); }
+    .datos div { display: flex; gap: var(--s-2); align-items: baseline; min-width: 0; }
+    .datos dt { flex: none; color: var(--c-tinta-suave); }
+    .datos dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   `],
   template: `
-    <section>
-      <h2 #encabezado tabindex="-1">Préstamos retrasados</h2>
+    <section aria-labelledby="titulo-retrasos">
+      <div class="pagina-cabecera">
+        <h2 id="titulo-retrasos" #encabezado tabindex="-1">Préstamos retrasados</h2>
+        <p>Equipos que ya pasaron su fecha de devolución.</p>
+      </div>
 
       <!-- Región siempre presente para que el lector de pantalla anuncie los cambios -->
-      <p role="status" aria-live="polite">
+      <div role="status" aria-live="polite">
         @if (retrasos.cargando()) {
-          Cargando retrasos…
+          <p class="texto-estado">Cargando retrasos…</p>
         } @else if (retrasos.sinRetrasos()) {
-          No hay préstamos retrasados.
+          <div class="tarjeta estado-vacio">
+            <app-icono nombre="i-ok" />
+            <h3>¡Todo al día!</h3>
+            <p>No hay préstamos retrasados.</p>
+          </div>
         } @else if (!retrasos.error()) {
-          Hay {{ retrasos.retrasos().length }} {{ retrasos.retrasos().length === 1 ? 'préstamo retrasado' : 'préstamos retrasados' }}
+          <div class="tarjeta cifra-tarjeta">
+            <span class="cifra">{{ retrasos.retrasos().length }}</span>{{ ' ' }}
+            <p class="cifra-texto">
+              <strong>{{ retrasos.retrasos().length === 1 ? 'préstamo con retraso' : 'préstamos con retraso' }}</strong>
+              <span>Recuérdales devolver el equipo cuanto antes.</span>
+            </p>
+          </div>
         }
-      </p>
+      </div>
 
       <!-- Error y reintento (CA-3) -->
       <div role="alert">
         @if (retrasos.error()) {
-          <p>{{ retrasos.error() }}</p>
+          <p class="aviso aviso--error"><app-icono nombre="i-alerta" />{{ retrasos.error() }}</p>
         }
       </div>
       @if (retrasos.error()) {
-        <button type="button" (click)="reintentar()">Reintentar</button>
+        <div class="acciones-error">
+          <button type="button" (click)="reintentar()"><app-icono nombre="i-refrescar" />Reintentar</button>
+        </div>
       }
 
-      <!-- Lista (CA-1) -->
-      @if (retrasos.mostrarLista()) {
-        <div class="tabla">
-          <table>
-            <caption class="solo-lector">Préstamos retrasados</caption>
-            <thead>
-              <tr>
-                <th scope="col">Unidad</th>
-                <th scope="col">Persona</th>
-                <th scope="col">Fecha de devolución</th>
-                <th scope="col">Días de retraso</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (retraso of retrasos.retrasos(); track retraso.prestamoId) {
-                <tr>
-                  <td>{{ retraso.unidadId }}</td>
-                  <td>{{ retraso.solicitanteId }}</td>
-                  <td>{{ formatearFecha(retraso.fechaDevolucionPrevista) }}</td>
-                  <td>{{ retraso.diasRetraso }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+      @if (retrasos.cargando() && !retrasos.mostrarLista()) {
+        <div class="rejilla-tarjetas" aria-hidden="true">
+          <div class="esqueleto"></div><div class="esqueleto"></div>
         </div>
+      }
+
+      <!-- Lista (CA-1): una tarjeta por préstamo, en el orden en que lo entrega el servicio -->
+      @if (retrasos.mostrarLista()) {
+        <ul class="rejilla-tarjetas" aria-label="Préstamos retrasados">
+          @for (retraso of retrasos.retrasos(); track retraso.prestamoId) {
+            <li class="tarjeta retraso">
+              <div class="tarjeta-cabecera">
+                <span class="insignia" aria-hidden="true"><app-icono nombre="i-equipo" /></span>
+                <div class="tarjeta-titulos">
+                  <h3>Unidad {{ retraso.unidadId }}</h3>
+                  <p>Préstamo {{ retraso.prestamoId }}</p>
+                </div>
+                <span class="etiqueta etiqueta--retraso">
+                  <app-icono nombre="i-alerta" />{{ retraso.diasRetraso }} {{ retraso.diasRetraso === 1 ? 'día' : 'días' }} de retraso
+                </span>
+              </div>
+              <dl class="datos">
+                <div><dt>Persona</dt><dd>{{ retraso.solicitanteId }}</dd></div>
+                <div><dt>Debía devolverlo el</dt><dd><time [attr.datetime]="retraso.fechaDevolucionPrevista">{{ formatearFecha(retraso.fechaDevolucionPrevista) }}</time></dd></div>
+              </dl>
+            </li>
+          }
+        </ul>
       }
     </section>
   `,
@@ -86,10 +113,5 @@ export class Retrasos implements OnInit {
     this.encabezado()?.nativeElement.focus();
   }
 
-  // "2026-11-20" → "20/11/2026". Solo reordena el texto: no usa Date, porque Date interpretaría
-  // la fecha en otra zona horaria y podría mostrar el día anterior.
-  protected formatearFecha(fecha: string): string {
-    const partes = fecha.split('-');
-    return partes.length === 3 ? partes.reverse().join('/') : fecha;
-  }
+  protected readonly formatearFecha = formatearFecha;
 }
