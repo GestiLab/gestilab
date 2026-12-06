@@ -216,7 +216,14 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
 
 ### Puesta en marcha
 
-1. *(Opcional)* Si deseas cambiar puertos o credenciales de ejemplo, copia la plantilla:
+1. Instala Git, Docker con Docker Compose, Node.js 24 con npm y Java 21 si vas a ejecutar la prueba de humo. Clona el repositorio y entra en su raíz:
+
+   ```bash
+   git clone https://github.com/GestiLab/gestilab.git
+   cd gestilab
+   ```
+
+   Si deseas cambiar puertos o credenciales de ejemplo, copia la plantilla:
    ```bash
    cp .env.example .env
    ```
@@ -228,13 +235,29 @@ El archivo `compose.yaml` en la raíz levanta toda la infraestructura del sistem
    docker compose up -d --build --wait
    ```
 
-3. Comprueba la salud e inicia sesión desde el cliente local (`npm start` en `cliente/`):
-   - Inventario: `http://localhost:8081/salud`.
-   - Préstamos: `http://localhost:8091/salud`.
-   - Tokens de prueba de Keycloak:
+3. Ejecuta `docker compose ps -a`. Los dos microservicios deben estar saludables y `seaweedfs-init` debe terminar con código 0. Comprueba también `http://localhost:8081/salud` y `http://localhost:8091/salud`, y los tokens de prueba de Keycloak:
+
    ```bash
    python3 keycloak/verificar_tokens.py
    ```
+
+   Desde la raíz, inicia Angular:
+
+   ```bash
+   cd cliente
+   npm ci
+   npm start
+   ```
+
+   Abre [el cliente local](http://localhost:4200/) e inicia sesión con una de las cuentas de ejemplo del [realm de desarrollo](keycloak/README.md):
+
+   | Cuenta de ejemplo | Contraseña de ejemplo | Rol |
+   |---|---|---|
+   | `usuario.prueba` | `Usuario123!` | Consulta el catálogo, solicita unidades y ve sus préstamos. |
+   | `auxiliar.prueba` | `Auxiliar123!` | Administra unidades y atiende solicitudes, entregas y devoluciones. |
+
+   Son valores de ejemplo del [realm de desarrollo](keycloak/README.md) y solo sirven en el entorno local.
+   El despliegue público usa otras cuentas, que no se publican en el repositorio.
 
 4. Para detener conservando los datos de las bases y el realm:
    ```bash
@@ -277,161 +300,71 @@ Si también vas a ejecutar un microservicio fuera de Compose, reserva sus puerto
       docker compose up -d --build --wait
       ```
 
-## Instalación desde cero
 
-### Requisitos
 
-- Git.
-- Docker con Docker Compose.
-- Java 21 para ejecutar la prueba de humo.
+## Validación para la entrega
 
-### Descargar el repositorio
+### Prueba de humo local
 
-```bash
-git clone https://github.com/GestiLab/gestilab.git
-cd gestilab
-```
-
-### Arranque del backend
-
-El arranque integrado mediante Docker Compose está
-pendiente de SCRUM-28 y SCRUM-32.
-
-El procedimiento de despliegue local en Kubernetes
-se encuentra en [k8s/README.md](k8s/README.md).
-
-### Puertos y servicios
-
-| Servicio | Dirección |
-|---|---|
-| Inventario | http://localhost:8080 |
-| Salud de inventario | http://localhost:8081/salud |
-| Préstamos | http://localhost:8090 |
-| Salud de préstamos | http://localhost:8091/salud |
-| Keycloak | http://localhost:8180 |
-| Cliente Angular local | http://localhost:4200 |
-
-### Usuarios de prueba
-
-Las contraseñas siguientes son valores de ejemplo,
-exclusivamente para entornos de desarrollo.
-
-| Usuario | Contraseña de ejemplo | Rol |
-|---|---|---|
-| usuario.prueba | Usuario123! | usuario |
-| auxiliar.prueba | Auxiliar123! | auxiliar |
-
-Keycloak administra la identidad, los tokens JWT
-y los roles de los usuarios.
-
-RabbitMQ transporta los eventos de cambio de estado
-entre los microservicios de préstamos e inventario.
-
-## Prueba de humo (SCRUM-33)
-
-La prueba de humo está implementada en Java 21,
-utilizando HttpClient y la biblioteca estándar de Java.
-
-Archivo: [PruebaHumo.java](scripts/PruebaHumo.java).
-
-Con el backend integrado y saludable, ejecutar:
+Desde la raíz, con Docker Compose saludable y Java 21:
 
 ```bash
 java scripts/PruebaHumo.java --entorno-pruebas
 ```
 
-La prueba verifica:
+Usa datos sintéticos en un entorno aislado. El guion crea una unidad y un préstamo,
+consulta los dos roles de Keycloak, verifica 401, 403 y 200 en la misma ruta,
+autoriza la solicitud, entrega y devuelve con una fotografía, y comprueba el
+cambio de estado en inventario por RabbitMQ. Si algo falla, indica el paso y
+termina con un código distinto de cero. La ejecución no imprime tokens ni contraseñas.
 
-- Salud de los microservicios.
-- Obtención de tokens reales de Keycloak.
-- Seguridad HTTP 401, 403 y 200.
-- Solicitud de una unidad que requiere autorización.
-- Autorización y conservación de fechas.
-- Entrega con fotografía.
-- Cambio de estado de la unidad mediante eventos.
-- Devolución con fotografía.
-- Consulta del listado de retrasos.
+Los puertos predeterminados corresponden al Compose de la raíz. Si cambian, configura
+`HUMO_KEYCLOAK_URL`, `HUMO_INVENTARIO_URL`, `HUMO_PRESTAMOS_URL`,
+`HUMO_SALUD_INVENTARIO` y `HUMO_SALUD_PRESTAMOS`. Las dos API deben incluir
+su base `/api/v1/...` y las URL de salud deben terminar en `/salud`.
+Si las cuentas del realm de pruebas son distintas, configúralas mediante
+`HUMO_USUARIO`, `HUMO_CLAVE_USUARIO`, `HUMO_AUXILIAR` y `HUMO_CLAVE_AUXILIAR`.
 
-El programa devuelve código 0 si todas las
-validaciones son exitosas y código 1 si alguna falla,
-identificando el paso correspondiente.
+Si falla la obtención de tokens, confirma que Keycloak terminó de importar el
+realm `gestilab`, que se puede consultar su documento de descubrimiento en el
+puerto configurado y que el cliente local `gestilab-verificacion` permite usar
+las cuentas de prueba. El frontend usa `gestilab-web` con código de autorización y PKCE.
 
-No ejecutar contra producción, ya que crea datos
-de prueba.
+La misma prueba se puede ejecutar contra el clúster de [Kubernetes](k8s/README.md) con
+`kubectl port-forward`. En Windows, usa `127.0.0.1` en las URL y puertos libres en IPv4:
+si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese contenedor.
 
-### Evidencias
+### CI, cobertura y mediciones
 
-- Compilación con Java 21: exitosa.
-- Detección de servicios apagados: exitosa.
-- Código de salida ante el fallo: 1.
-- [Evidencia de fallo controlado](docs/evidencias/prueba-humo/servicios-apagados.txt).
-- Ejecución integral contra el backend: pendiente.
+- [Ejecución verde de CI en main](https://github.com/GestiLab/gestilab/actions/runs/47605441613).
+- [Análisis de calidad en SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
+- Informes completos de cobertura (JaCoCo y LCOV): artefacto `informes-cobertura` de esa ejecución. GitHub lo conserva por tiempo limitado.
 
-## Informe de cobertura
+[Resumen de cobertura](docs/cobertura/resumen.md): líneas 96,72 % en `inventario-service`,
+94,56 % en `prestamos-service` y 99,62 % en `cliente`; dominio 100 % y 94,48 %.
 
-Los informes se obtuvieron de GitHub Actions
-mediante JaCoCo y LCOV.
+| Requisito | Procedimiento | Resultado disponible |
+|---|---|---|
+| RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | [Medición provisional](docs/mediciones/rq-01/resultados/resumen.md). Falta la corrida oficial sobre la etiqueta del `main` de entrega. |
+| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | Pendiente de la corrida final sobre el `main` de entrega. |
+| RQ-03 Seguridad | [Medir RQ-03](docs/mediciones/rq-03/README.md) | [Cumple los seis criterios](docs/mediciones/rq-03/resultados/informe.md): 11 de 11 rutas del auxiliar con 403, 16 de 16 filas de la matriz y 17 de 17 peticiones sin token válido con 401. |
 
-| Componente | Líneas | Ramas |
-|---|---:|---:|
-| inventario-service | 95,45% | 88,14% |
-| prestamos-service | 93,63% | 81,50% |
-| Cliente Angular | 100% | 100% |
+### Despliegue
 
-### Informes originales
+| Componente | URL |
+|---|---|
+| Cliente Angular | [gestilab-tedesoft3.pages.dev](https://gestilab-tedesoft3.pages.dev) |
+| API de inventario | `https://desktop-sllfeu5.tail95e132.ts.net/api/v1/inventario-service` |
+| API de préstamos | `https://desktop-sllfeu5.tail95e132.ts.net/api/v1/prestamos-service` |
+| Keycloak (emisor) | `https://desktop-sllfeu5.tail95e132.ts.net/realms/gestilab` |
 
-- [Resumen de cobertura](docs/cobertura/resumen.md).
-- [JaCoCo Inventario XML](docs/cobertura/inventario-service/jacoco.xml).
-- [JaCoCo Inventario CSV](docs/cobertura/inventario-service/jacoco.csv).
-- [JaCoCo Préstamos XML](docs/cobertura/prestamos-service/jacoco.xml).
-- [JaCoCo Préstamos CSV](docs/cobertura/prestamos-service/jacoco.csv).
-- [LCOV Angular](docs/cobertura/cliente/lcov.info).
-
-### Integración continua y calidad
-
-- [CI exitoso en main](https://github.com/GestiLab/gestilab/actions/runs/46119241710).
-- [SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
-
-## Mediciones de calidad
-
-| Requisito | Indicador | Resultado provisional | Umbral |
-|---|---|---|---|
-| RQ-01 | Archivos modificados en préstamos | 0 | 0 |
-| RQ-01 | Archivos de código modificados en inventario | 0 | 0 |
-| RQ-01 | Registros nuevos en archivos de datos | 0 | <= 1 |
-| RQ-01 | Tiempo para incorporar un tipo | 1 segundo | < 30 minutos |
-| RQ-01 | Pruebas de ambos servicios | 2/2 conjuntos en verde | 2/2 |
-| RQ-02 | Cobertura del dominio de inventario | 100% | >= 70% |
-| RQ-02 | Cobertura del dominio de préstamos | 93,85% | >= 70% |
-| RQ-02 | Tiempo de pruebas por servicio | Pendiente | < 60 segundos |
-| RQ-02 | Llamadas directas al reloj del sistema | Pendiente | 0 |
-| RQ-02 | Pruebas con fecha adelantada un año | Pendiente | Mismo resultado |
-| RQ-02 | Inversión de la regla de retrasos | Pendiente | Al menos una prueba falla |
-| RQ-03 | Matriz de autorización | Pendiente | 16/16 |
-| RQ-03 | Acceso con rol incorrecto | Pendiente | HTTP 403 |
-| RQ-03 | Acceso sin token | Pendiente | HTTP 401 |
-
-Los resultados provisionales deberán actualizarse
-después de integrar y medir el sistema completo.
-
-### Procedimientos de medición
-
-- [RQ-01: Modificabilidad](docs/mediciones/rq-01/README.md).
-- [Resultados provisionales RQ-01](docs/mediciones/rq-01/resultados/resumen.md).
-- [RQ-02: Testabilidad](docs/mediciones/rq-02/README.md).
-- RQ-03: pendiente de SCRUM-27.
-
-## Despliegue del sistema
-
-- Backend: Kubernetes local mediante kind.
-- [Documentación de Kubernetes](k8s/README.md).
-- URL pública del cliente Angular: pendiente de SCRUM-29.
-- Análisis de calidad: SonarCloud y GitHub Actions.
-
-La validación definitiva del despliegue y la
-instalación integrada permanece pendiente.
-
-
+El workflow de Cloudflare Pages compila el cliente con estas tres URL, guardadas como variables
+del repositorio, y comprueba que el compilado no apunte a `localhost`. Las API y Keycloak se
+sirven desde el clúster kind del equipo a través de un proxy HTTPS, que solo expone esas rutas.
+Por eso responden únicamente mientras ese equipo está encendido.
+El [procedimiento de Kubernetes](k8s/README.md) describe el clúster local con kind. La configuración
+del proxy y del túnel públicos aún no está en el repositorio: se versionará con
+[SCRUM-42](https://correounivalle-team-r96sqd9l.atlassian.net/browse/SCRUM-42).
 
 ## Equipo
 

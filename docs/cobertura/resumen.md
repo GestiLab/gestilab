@@ -1,44 +1,28 @@
-﻿# Informe de cobertura de pruebas — GestiLab
+# Cobertura de pruebas · GestiLab
 
-**Historia:** SCRUM-33, CA-6.
-**Fuente:** artefacto `informes-cobertura.zip` de GitHub Actions suministrado para la ejecución del 28 de noviembre de 2026.
-**Ejecución de referencia:** [CI en main #46119241710](https://github.com/GestiLab/gestilab/actions/runs/46119241710) (`8b285e9137568a701e0b611854b74c39cb51f8ff`).
-**Análisis de calidad:** [SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
+Historia SCRUM-33. Corrida local del 6 de diciembre de 2026 sobre `main` (`a05b65d`):
+`mvn clean verify` en cada servicio (JaCoCo) y `npm test -- --watch=false --coverage` en `cliente` (V8).
+Todas las pruebas pasaron: 304 en `inventario-service`, 352 en `prestamos-service` (2 omitidas
+por diseño) y 268 en `cliente`.
 
-El ZIP es legible y supera la comprobación de integridad CRC. Las rutas y contadores se extrajeron del archivo suministrado; el ZIP no contiene un manifiesto que identifique por sí solo el SHA del commit. La asociación con la ejecución indicada se basa en su procedencia comunicada, no en un identificador embebido.
-
-## Cobertura global
-
-Cada celda muestra elementos cubiertos / total y el porcentaje calculado a dos decimales. Los servicios Java se miden con JaCoCo y Angular con LCOV. Las instrucciones JaCoCo no equivalen a las sentencias de JavaScript; los métodos Java y las funciones Angular también son métricas distintas.
-
-| Componente | Instrucciones | Líneas | Ramas | Métodos / funciones |
+| Componente | Instrucciones / sentencias | Líneas | Ramas | Métodos / funciones |
 |---|---:|---:|---:|---:|
-| `inventario-service` | 2172/2259 (96,15%) | 461/483 (95,45%) | 156/177 (88,14%) | 146/151 (96,69%) |
-| `prestamos-service` | 2726/2890 (94,33%) | 647/691 (93,63%) | 163/200 (81,50%) | 192/197 (97,46%) |
-| `cliente` | No aplica | 141/141 (100,00%) | 84/84 (100,00%) | 35/35 (100,00%) |
+| `inventario-service` | 2511/2575 (97,51 %) | 530/548 (96,72 %) | 188/210 (89,52 %) | 170/173 (98,27 %) |
+| `prestamos-service` | 2848/3002 (94,87 %) | 678/717 (94,56 %) | 168/206 (81,55 %) | 200/205 (97,56 %) |
+| `cliente` | 1531/1544 (99,15 %) | 1067/1071 (99,62 %) | 564/581 (97,07 %) | 251/252 (99,60 %) |
 
-## Cobertura de instrucciones del dominio (RQ-02)
+Cobertura de instrucciones de los paquetes `domain` (umbral de RQ-02: 70 %):
+`inventario-service` 1049/1049 (100 %) y `prestamos-service` 924/978 (94,48 %).
+Es un dato de apoyo; la medición formal de RQ-02 está en [docs/mediciones/rq-02](../mediciones/rq-02/README.md).
 
-Se suman los contadores INSTRUCTION de los paquetes `domain` y sus subpaquetes en cada XML, sin duplicar los contadores de clases ni los totales globales.
+Los informes completos (JaCoCo XML y CSV, LCOV) los genera el CI en cada push a `main`, en el artefacto
+`informes-cobertura` ([ejecución 47605441613](https://github.com/GestiLab/gestilab/actions/runs/47605441613)); GitHub los conserva por tiempo limitado, por eso este resumen queda en el repositorio.
+SonarCloud los usa en el [análisis de calidad](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
 
-| Servicio | Cubiertas | No cubiertas | Cobertura | Umbral | Evaluación |
-|---|---:|---:|---:|---:|---|
-| `inventario-service` | 866 | 0 | 100,00% | ≥ 70% | Cumple en este informe |
-| `prestamos-service` | 885 | 58 | 93,85% | ≥ 70% | Cumple en este informe |
+Para repetirla, desde la raíz:
 
-Este resultado constituye evidencia de cobertura del dominio en la ejecución de referencia; no reemplaza la medición formal RQ-02, que también debe comprobar los tiempos, el reloj, el cambio de fecha y la inversión de la regla de retrasos.
-
-## Archivos originales de cobertura
-
-- Inventario: [JaCoCo XML](inventario-service/jacoco.xml) y [CSV](inventario-service/jacoco.csv).
-- Préstamos: [JaCoCo XML](prestamos-service/jacoco.xml) y [CSV](prestamos-service/jacoco.csv).
-- Angular: [LCOV](cliente/lcov.info).
-- [Artefacto completo en GitHub Actions](https://github.com/GestiLab/gestilab/actions/runs/46119241710#artifacts).
-
-SHA-256 del ZIP original: `702d6a51f81cf888a981ed8f0f82578d50297feb96d9debf50e8932597c69e42`.
-
-## Reproducción
-
-Descargar el artefacto `informes-cobertura` de una ejecución de CI en `main`. En cada JaCoCo XML leer los contadores globales del elemento `report` y calcular `covered / (covered + missed) × 100`. Para LCOV sumar `LH/LF`, `BRH/BRF` y `FNH/FNF` por archivo. Para el dominio usar únicamente los contadores de los paquetes `domain` y sus subpaquetes. Los informes pueden cambiar según el commit y la ejecución.
-
-La cobertura no equivale a una ejecución exitosa de la prueba de humo, ni acredita por sí sola todos los requisitos de calidad. No se informa aquí la cobertura de código nuevo de SonarCloud, que utiliza otro alcance.
+```bash
+mvn -f inventario-service/pom.xml clean verify   # inventario-service/target/site/jacoco/
+mvn -f prestamos-service/pom.xml clean verify    # prestamos-service/target/site/jacoco/
+cd cliente && npm ci && npm test -- --watch=false --coverage   # cliente/coverage/
+```
