@@ -54,7 +54,9 @@ html, body, .pf-v5-c-login {
 #kc-header-wrapper {
   display: flex; align-items: center; justify-content: center; gap: .75rem;
   font-size: 1.5rem; font-weight: 700; letter-spacing: 0; text-transform: none;
-  color: var(--gl-titulo);
+  /* !important: el tema padre (css/styles.css) pinta este texto de blanco con !important, pensado para
+     su fondo oscuro; sin esto el nombre queda blanco sobre el fondo crema y no se lee. */
+  color: var(--gl-titulo) !important;
 }
 #kc-header-wrapper::before {
   content: ""; width: 2.5rem; height: 2.5rem; flex: none;
