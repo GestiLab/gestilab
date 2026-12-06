@@ -9,3 +9,4 @@ services:
       - "8180:8080"
     volumes:
       - ./gestilab-realm.json:/opt/keycloak/data/import/gestilab-realm.json:ro
+      - ./temas/gestilab:/opt/keycloak/themes/gestilab:ro
