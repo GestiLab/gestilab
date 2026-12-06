@@ -29,7 +29,7 @@ kc get namespace "$NS" >/dev/null 2>&1 || falla "ejecuta primero ./k8s/desplegar
 ok "clúster '$CONTEXTO' listo"
 
 inicio "Todas las piezas y bucket están listos"
-for r in statefulset/postgres-inventario statefulset/postgres-prestamos statefulset/seaweedfs deployment/keycloak deployment/rabbitmq deployment/inventario-service deployment/prestamos-service; do
+for r in statefulset/postgres-inventario statefulset/postgres-prestamos statefulset/seaweedfs deployment/keycloak deployment/rabbitmq deployment/inventario-service deployment/prestamos-service deployment/proxy-publico; do
   kc rollout status "$r" --timeout=180s >/dev/null 2>&1 || falla "$r no está listo"
 done
 kc wait --for=condition=complete job/crear-bucket-fotos --timeout=120s >/dev/null 2>&1 || falla "job crear-bucket-fotos no terminó"
@@ -68,18 +68,46 @@ pedir_token() {
 TOKEN_USR="$(pedir_token usuario.prueba Usuario123!)" || falla "token usuario"
 TOKEN_AUX="$(pedir_token auxiliar.prueba Auxiliar123!)" || falla "token auxiliar"
 [ -n "$TOKEN_USR" ] && [ "$TOKEN_USR" != "null" ] && [ -n "$TOKEN_AUX" ] && [ "$TOKEN_AUX" != "null" ] || falla "tokens vacíos"
-ok "tokens obtenidos (iss $EMISOR_CFG)"
+iss_de() { # payload del JWT -> campo iss
+  local p; p="$(cut -d. -f2 <<<"$1" | tr '_-' '/+')"
+  while [ $(( ${#p} % 4 )) -ne 0 ]; do p="$p="; done
+  printf '%s' "$p" | base64 -d 2>/dev/null | jqr .iss
+}
+ISS_TOKEN="$(iss_de "$TOKEN_USR")"
+for s_ in inventario-service prestamos-service; do
+  ve="$(kc exec "deployment/$s_" -- printenv KEYCLOAK_ISSUER_URI 2>/dev/null | tr -d '\r')" || ve=""
+  [ "$ve" = "$ISS_TOKEN" ] || falla "el iss del token ($ISS_TOKEN) no coincide con el emisor de $s_ ($ve)"
+done
+ok "iss del token = emisor que ven los dos servicios ($ISS_TOKEN)"
 
 inicio "Seguridad 401 sin token y 403 con rol equivocado"
 c401="$(curl -s -o /dev/null -w '%{http_code}' "$INV/unidades")" ; [ "$c401" = "401" ] || falla "sin token dio $c401"
 c403a="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN_USR" "$PRE/prestamos/retrasos")" ; [ "$c403a" = "403" ] || falla "usuario en retrasos dio $c403a"
 c403b="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN_AUX" -H "Content-Type: application/json" -d '{"unidadId":1}' "$PRE/prestamos")" ; [ "$c403b" = "403" ] || falla "auxiliar al solicitar dio $c403b"
-ok "401 y 403 verificados"
+c401p="$(curl -s -o /dev/null -w '%{http_code}' "$PRE/prestamos/retrasos")" ; [ "$c401p" = "401" ] || falla "préstamos sin token dio $c401p"
+c403i="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN_USR" -H "Content-Type: application/json" -d '{}' "$INV/tipos-equipo")" ; [ "$c403i" = "403" ] || falla "usuario al crear tipo en inventario dio $c403i"
+ok "401 (inventario y préstamos) y 403 (rol equivocado en los dos servicios) verificados"
 
 inicio "CORS para https://gestilab-tedesoft3.pages.dev y rechazo de otros orígenes"
 curl -sI -X OPTIONS -H "Origin: https://gestilab-tedesoft3.pages.dev" -H "Access-Control-Request-Method: GET" "$INV/unidades" | grep -qi "^access-control-allow-origin: https://gestilab-tedesoft3.pages.dev" || falla "falta cabecera CORS en inventario"
 if curl -sI -X OPTIONS -H "Origin: https://intruso.ejemplo.com" -H "Access-Control-Request-Method: GET" "$INV/unidades" | grep -qi "^access-control-allow-origin:"; then falla "CORS aceptó origen no permitido"; fi
-ok "CORS correcto"
+curl -sI -X OPTIONS -H "Origin: https://gestilab-tedesoft3.pages.dev" -H "Access-Control-Request-Method: GET" "$PRE/prestamos" | grep -qi "^access-control-allow-origin: https://gestilab-tedesoft3.pages.dev" || falla "falta cabecera CORS en préstamos"
+if curl -sI -X OPTIONS -H "Origin: https://intruso.ejemplo.com" -H "Access-Control-Request-Method: GET" "$PRE/prestamos" | grep -qi "^access-control-allow-origin:"; then falla "CORS de préstamos aceptó origen no permitido"; fi
+ok "CORS correcto en inventario y préstamos"
+
+inicio "Proxy público: publica las API y el realm gestilab, y nada más"
+reenviar proxy-publico "${PUERTO_PROXY:-18000}" 8000 || falla "port-forward proxy-publico"
+PX="http://127.0.0.1:${PUERTO_PROXY:-18000}"
+cod() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+[ "$(cod "$PX/api/v1/inventario-service/unidades")" = "401" ] || falla "el proxy no llega a inventario (se esperaba 401 sin token)"
+[ "$(cod "$PX/api/v1/prestamos-service/prestamos/retrasos")" = "401" ] || falla "el proxy no llega a préstamos (se esperaba 401 sin token)"
+[ "$(cod "$PX/realms/gestilab/.well-known/openid-configuration")" = "200" ] || falla "el proxy no publica el realm gestilab"
+for ruta in /admin/ /admin/master/console/ /realms/master/.well-known/openid-configuration; do
+  [ "$(cod "$PX$ruta")" = "404" ] || falla "el proxy expone $ruta (debe responder 404)"
+done
+emisor_proxy="$(curl -sf -H "X-Forwarded-Proto: https" "$PX/realms/gestilab/.well-known/openid-configuration" | jqr .issuer)" || falla "descubrimiento por el proxy"
+[[ "$emisor_proxy" == https://*/realms/gestilab ]] || falla "el emisor visto por el proxy no es https://<host>/realms/gestilab: $emisor_proxy"
+ok "API y realm por el proxy; /admin y realm master dan 404; emisor $emisor_proxy"
 
 inicio "Catálogo sembrado (>= 120 unidades)"
 total="$(curl -sf -H "Authorization: Bearer $TOKEN_USR" "$INV/unidades?size=1" | jqr .totalElements)" || falla "GET /unidades"

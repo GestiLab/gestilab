@@ -1,4 +1,4 @@
-# GestiLab en Kubernetes (SCRUM-42, parte 2 de 2): seguridad, evento y CORS.
+# GestiLab en Kubernetes (SCRUM-42, parte 2 de 2): seguridad, evento, CORS y proxy público (proxy.yaml).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -12,6 +12,7 @@ resources:
   - seaweedfs.yaml
   - inventario-service.yaml
   - prestamos-service.yaml
+  - proxy.yaml
 
 configMapGenerator:
   - name: inventario-config

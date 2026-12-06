@@ -2,7 +2,9 @@
 # Despliega GestiLab en un clúster Kubernetes local con kind (SCRUM-41 + SCRUM-42).
 # Uso: ./k8s/desplegar.sh
 #      SIN_IMAGENES=1 ./k8s/desplegar.sh
+#      URL_PUBLICA=https://<host-publico> ./k8s/desplegar.sh   (emisor = <URL_PUBLICA>/realms/gestilab)
 #      KEYCLOAK_ISSUER_URI=https://.../realms/gestilab ./k8s/desplegar.sh
+#      GESTILAB_CORS_ORIGINS=https://cliente.example ./k8s/desplegar.sh
 set -euo pipefail
 
 CLUSTER="${CLUSTER:-gestilab}"
@@ -40,6 +42,12 @@ kc -n "$NS" create configmap keycloak-realm --from-file=gestilab-realm.json="$RA
 kc -n "$NS" delete job crear-bucket-fotos --ignore-not-found >/dev/null
 kc apply -k "$RAIZ/k8s/" >/dev/null
 
+# Con la URL pública del proxy, el emisor del token es <URL_PUBLICA>/realms/gestilab (un solo dato que dar)
+if [ -n "${URL_PUBLICA:-}" ]; then
+  URL_PUBLICA="${URL_PUBLICA%/}"
+  KEYCLOAK_ISSUER_URI="${KEYCLOAK_ISSUER_URI:-$URL_PUBLICA/realms/gestilab}"
+fi
+
 for servicio in "${SERVICIOS[@]}"; do
   if [ -n "${KEYCLOAK_ISSUER_URI:-}" ]; then
     kc -n "$NS" set env "deployment/$servicio" "KEYCLOAK_ISSUER_URI=$KEYCLOAK_ISSUER_URI" >/dev/null
@@ -57,7 +65,7 @@ for servicio in "${SERVICIOS[@]}"; do
 done
 
 echo "==> Esperando a que todo quede listo"
-for recurso in statefulset/postgres-inventario statefulset/postgres-prestamos statefulset/seaweedfs deployment/rabbitmq deployment/keycloak deployment/inventario-service deployment/prestamos-service; do
+for recurso in statefulset/postgres-inventario statefulset/postgres-prestamos statefulset/seaweedfs deployment/rabbitmq deployment/keycloak deployment/inventario-service deployment/prestamos-service deployment/proxy-publico; do
   kc -n "$NS" rollout status "$recurso" --timeout=300s >/dev/null
   echo "    $recurso listo"
 done
@@ -71,6 +79,8 @@ GestiLab desplegado en '$CONTEXTO' ($NS).
   Exponer local:    kubectl --context $CONTEXTO -n $NS port-forward service/inventario-service 8080:8080
                     kubectl --context $CONTEXTO -n $NS port-forward service/prestamos-service 8090:8090
                     kubectl --context $CONTEXTO -n $NS port-forward service/keycloak 8180:8080
+                    kubectl --context $CONTEXTO -n $NS port-forward service/proxy-publico 8000:8000   (un solo host para el cliente publicado)
+  Prueba de humo y medición: ./k8s/humo-y-medicion.sh
   Borrar la app:    kubectl --context $CONTEXTO delete -k k8s/
   Borrar el clúster: kind delete cluster --name $CLUSTER
 EOF
