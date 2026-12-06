@@ -56,15 +56,21 @@ Limpieza de lo que crea en Docker (opcional): `docker rmi gestilab-rq02-faketime
 
 ## Tabla final
 
-Se completa al terminar el Sprint 3, con el `resumen.md` de la corrida sobre `main`.
+Corrida sobre `main` en el commit `a05b65d` (0 archivos sin commitear), el 6 de diciembre de 2026, con las historias del Sprint 3 ya integradas.
+Máquina: macOS con 10 núcleos y 7,7 GiB (8,3 GB) para Docker, la misma configuración de los ensayos de noviembre; Java 21.0.12 y Maven 3.10.0 (`resultados/entorno.txt`). Cumplen las cinco mediciones.
 
 | Medición | Resultado | Umbral |
 |---|---|---|
-| Cobertura del dominio, `inventario-service` | _pendiente_ | ≥ 70 % |
-| Cobertura del dominio, `prestamos-service` | _pendiente_ | ≥ 70 % |
-| Tiempo del conjunto completo, `inventario-service` | _pendiente_ | < 60 s |
-| Tiempo del conjunto completo, `prestamos-service` | _pendiente_ | < 60 s |
-| Llamadas al reloj del sistema en el dominio | _pendiente_ | 0 |
-| Pruebas con la fecha adelantada un año | _pendiente_ | idéntico |
-| Pruebas que no se comparan en el contenedor (necesitan Docker), por servicio | _pendiente_ | informativo |
-| Regla del retraso invertida | _pendiente_ | al menos una prueba falla nombrando la regla |
+| Cobertura del dominio, `inventario-service` | 100,0 % | ≥ 70 % |
+| Cobertura del dominio, `prestamos-service` | 94,5 % | ≥ 70 % |
+| Tiempo del conjunto completo, `inventario-service` | 23 s (304 pruebas, 0 fallos) | < 60 s |
+| Tiempo del conjunto completo, `prestamos-service` | 34 s (352 pruebas, 0 fallos, 2 omitidas) | < 60 s |
+| Llamadas al reloj del sistema en el dominio | 0 | 0 |
+| Pruebas con la fecha adelantada un año | idéntico con la fecha normal, clase por clase, en los dos servicios | idéntico |
+| Pruebas que no se comparan en el contenedor (necesitan Docker), por servicio | `inventario-service`: 3 · `prestamos-service`: 17 | informativo |
+| Regla del retraso invertida | detectada: 7 pruebas fallan y nombran la regla (`reglaRetraso…`) | al menos una prueba falla nombrando la regla |
+
+- Los archivos de la corrida están en `resultados/` (`resumen.md`, `cobertura.txt`, `jacoco-*.csv`, `tiempos.txt`, `reloj-sistema.txt`, `faketime.txt`, `regla-invertida.txt`, `entorno.txt`). Los registros completos de Maven y de libfaketime no se guardan en el repositorio por su tamaño (más de 3 MB); `medir.sh` los vuelve a generar.
+- Una corrida anterior el mismo día, sobre el mismo commit, dio los mismos resultados; solo cambió el tiempo de `prestamos-service` (33 s en lugar de 34 s).
+- El margen de tiempo de `prestamos-service` es de 26 s. En los ensayos del 17 de noviembre fue de 12 a 18 s, y los números dependen de la máquina.
+- Las 17 pruebas de `prestamos-service` que no se comparan son 11 de concurrencia con PostgreSQL real, 3 del evento hacia RabbitMQ real y 3 de integración (cliente HTTP de inventario, fotos en S3 simulado y reversa al guardar fotos). Las 3 de `inventario-service` son el consumo del evento desde RabbitMQ real. Quince de las 17 corren en el `mvn verify` normal, con Docker; las otras dos (`AlmacenamientoFotosS3MockTest` e `InventarioHttpClientIntegracionTest`) son opcionales, solo se activan con `-Dgestilab.s3mock.test=true` y `INVENTARIO_IT=true`, y son las 2 omitidas de las 352 de `prestamos-service`. Las de `inventario-service` también corren con Docker.

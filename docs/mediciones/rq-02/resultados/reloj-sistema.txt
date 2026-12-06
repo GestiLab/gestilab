@@ -1,0 +1,7 @@
+Búsqueda (desde la raíz del repositorio):
+  grep -rnE --include='*.java' '(LocalDate|LocalDateTime|LocalTime|Instant|ZonedDateTime|OffsetDateTime|Year|YearMonth)\.now\(|System\.currentTimeMillis|System\.nanoTime|Clock\.system|new Date\(|Calendar\.getInstance' <servicio>/src/main/java/**/domain
+  (se descarta now(clock) con el reloj inyectado; now() y now(zona) sí cuentan)
+
+inventario-service: 0 llamadas
+prestamos-service: 0 llamadas
+TOTAL: 0
