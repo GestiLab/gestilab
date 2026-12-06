@@ -11,12 +11,13 @@ y con código 2 si no puede conectar con Keycloak (apagado o todavía arrancando
 """
 import base64
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = "http://localhost:8180"
+BASE = os.environ.get("KEYCLOAK_URL", "http://localhost:8180")
 REALM = "gestilab"
 CLIENT = "gestilab-verificacion"
 URL = f"{BASE}/realms/{REALM}/protocol/openid-connect/token"

@@ -48,6 +48,10 @@ spec:
                   key: KEYCLOAK_ADMIN_PASSWORD
             - name: KC_HEALTH_ENABLED
               value: "true"
+            # El "iss" de todo token es siempre este, sin importar por dónde se llame (port-forward con otro
+            # puerto o dentro del clúster). Los servicios validan contra el mismo valor (KEYCLOAK_ISSUER_URI).
+            - name: KC_HOSTNAME
+              value: "http://localhost:8180"
           startupProbe:
             httpGet:
               path: /health/ready

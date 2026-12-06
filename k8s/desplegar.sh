@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Despliega GestiLab en un clúster Kubernetes local con kind (SCRUM-41, parte 1 de 2).
+# Despliega GestiLab en un clúster Kubernetes local con kind (SCRUM-41 y SCRUM-42).
 #
 # Crea el clúster si no existe, construye las imágenes de los dos servicios con sus Dockerfile, las carga en
 # el clúster y aplica los manifiestos de k8s/. Se puede repetir: lo que ya existe no se duplica.
@@ -66,8 +66,7 @@ cat <<EOF
 
 GestiLab desplegado en el clúster '$CONTEXTO', espacio de nombres '$NS'.
   Comprobar todo:   ./k8s/comprobar.sh
-  Usar la API:      kubectl --context $CONTEXTO -n $NS port-forward service/inventario-service 8080:8080
-                    kubectl --context $CONTEXTO -n $NS port-forward service/prestamos-service 8090:8090
+  Acceso externo:   ./k8s/acceso.sh   (Keycloak 8180, inventario 8080 y préstamos 8090, como en compose)
   Borrar la app:    kubectl --context $CONTEXTO delete -k k8s/
   Borrar el clúster: kind delete cluster --name $CLUSTER
 EOF

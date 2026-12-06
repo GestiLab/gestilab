@@ -33,7 +33,7 @@ spec:
       initContainers:
         - name: esperar-base
           image: busybox:1.36
-          command: ["sh", "-c", "until nc -z postgres-inventario 5432; do echo esperando la base; sleep 2; done"]
+          command: ["sh", "-c", "until nc -z postgres-inventario 5432 && nc -z rabbitmq 5672; do echo esperando la base y RabbitMQ; sleep 2; done"]
       containers:
         - name: inventario-service
           image: gestilab/inventario-service:local
@@ -57,6 +57,16 @@ spec:
                 secretKeyRef:
                   name: gestilab-credenciales
                   key: DB_PASSWORD
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef:
+                  name: gestilab-credenciales
+                  key: RABBITMQ_USER
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestilab-credenciales
+                  key: RABBITMQ_PASSWORD
           # /salud incluye la base de datos (README raíz): listo solo si la base responde
           startupProbe:
             httpGet:
