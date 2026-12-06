@@ -1,6 +1,6 @@
 # Resultados RQ-01 Modificabilidad
 
-Etiqueta: `rq01-base-provisional` (commit `5991a0e`, creada 2026-11-28 01:45:07 -0500) · medido 2026-11-28 01:49
+Etiqueta: `rq01-base` (commit `0a3e361`, creada 2026-12-06 18:16:30 -0500) · medido 2026-12-06 18:19
 Tipo agregado: `Analizador de espectro`, 5 días, autorización obligatoria
 
 | Medición | Resultado | Umbral |

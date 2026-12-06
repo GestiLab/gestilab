@@ -1,4 +1,4 @@
-etiqueta : rq01-base-provisional
-commit   : 5991a0e95ccc36c549d284863dfbbf23d671cd7a
-creada   : 2026-11-28 01:45:07 -0500
-HEAD     : 5991a0e95ccc36c549d284863dfbbf23d671cd7a
+etiqueta : rq01-base
+commit   : 0a3e36104f49fd1bcfaa60c9c759a6352bb45823
+creada   : 2026-12-06 18:16:30 -0500
+HEAD     : 0a3e36104f49fd1bcfaa60c9c759a6352bb45823
