@@ -58,6 +58,10 @@ Además de los 6 criterios de la historia, el script hace tres comprobaciones de
 
 ## Cómo repetirla
 
+Contra el clúster de Kubernetes (en vez de `docker compose`) hay un guion que hace todo y deja el informe en
+`resultados-k8s/`: `SOLO=medicion ./k8s/humo-y-medicion.sh` (ver el [README de Kubernetes](../../../k8s/README.md)).
+Los pasos siguientes son los de `docker compose`.
+
 Requisitos: el sistema levantado con `docker compose up` (Keycloak, los dos servicios, RabbitMQ y SeaweedFS), `python3` y
 `docker compose` en el PATH. El guion usa solo la biblioteca estándar de Python.
 
@@ -125,3 +129,9 @@ Corrida del 2026-12-05 sobre el sistema completo levantado con `docker compose d
 | EXTRA-2 | cumple | 4 de 4 métodos sin regla dieron 403 |
 | EXTRA-3 | cumple | 5 de 5 variantes de ruta dieron un error 4xx |
 | EXTRA-4 | cumple | 8 de 8 peticiones permitidas respondieron bien |
+
+### Misma medición contra Kubernetes
+
+Corrida del 2026-12-06 contra el clúster kind `kind-gestilab` con `k8s/humo-y-medicion.sh`. Cumple los mismos diez
+puntos con las mismas cifras (CA-3: 39 rechazos con su línea; CA-4: 19 de 19). La evidencia completa está en
+[`resultados-k8s/informe.md`](resultados-k8s/informe.md).

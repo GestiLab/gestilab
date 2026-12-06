@@ -78,6 +78,7 @@ if [ "$SOLO" = todo ] || [ "$SOLO" = medicion ]; then
   sleep 2
   eval "$(python3 keycloak/verificar_tokens.py --exportar)"
   export MEDIR_LOG_INVENTARIO="$TMP/inventario.log" MEDIR_LOG_PRESTAMOS="$TMP/prestamos.log"
+  export MEDIR_ENTORNO="el clúster Kubernetes kind '$CONTEXTO'"
   python3 docs/mediciones/rq-03/medir.py docs/mediciones/rq-03/resultados-k8s
   echo "    informe: docs/mediciones/rq-03/resultados-k8s/informe.md"
 fi

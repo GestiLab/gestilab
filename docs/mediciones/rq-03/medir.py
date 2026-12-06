@@ -522,7 +522,8 @@ def escribir_informe(informe, carpeta, inicio):
     resumen = [(ca, "cumple" if ok else "NO CUMPLE", detalle) for ca, (ok, detalle) in sorted(informe.criterios.items())]
     texto = ("# Medición RQ-03 · Seguridad\n\n"
              f"Corrida del {inicio.astimezone().strftime('%Y-%m-%d %H:%M')} sobre el sistema levantado con "
-             "`docker compose up`.\n\n## Resumen por criterio\n\n" + tabla(["Criterio", "Resultado", "Detalle"], resumen)
+             f"{os.environ.get('MEDIR_ENTORNO', '`docker compose up`')}.\n\n## Resumen por criterio\n\n"
+             + tabla(["Criterio", "Resultado", "Detalle"], resumen)
              + "\n" + "\n".join(informe.secciones))
     (carpeta / "informe.md").write_text(texto, encoding="utf-8")
     return resumen
