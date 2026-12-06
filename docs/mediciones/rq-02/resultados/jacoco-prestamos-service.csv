@@ -1,6 +1,7 @@
 GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
 prestamos-service,com.tedesoft.prestamosservice.domain.exception,RecursoNoEncontradoException,0,4,0,0,0,1,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.domain.exception,DependenciaNoDisponibleException,0,9,0,0,0,2,0,2,0,2
+prestamos-service,com.tedesoft.prestamosservice.domain.exception,DatosInvalidosException,0,4,0,0,0,2,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.domain.exception,FotoInvalidaException,0,4,0,0,0,2,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.domain.exception,ReglaNegocioException,0,4,0,0,0,1,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.domain.exception,DependenciaRechazadaException,0,4,0,0,0,1,0,1,0,1
@@ -26,9 +27,9 @@ prestamos-service,com.tedesoft.prestamosservice.infrastructure.messaging,RabbitM
 prestamos-service,com.tedesoft.prestamosservice.infrastructure.messaging,RegistroEventoUnidadJpa,0,13,0,0,0,3,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.infrastructure.messaging,UnidadCambioDeEstado,0,12,0,0,0,1,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.infrastructure.messaging,EventoUnidadPendiente,0,41,0,0,0,13,0,6,0,6
-prestamos-service,com.tedesoft.prestamosservice.delivery.exception,GlobalExceptionHandler,10,166,1,1,2,30,1,15,0,15
+prestamos-service,com.tedesoft.prestamosservice.delivery.exception,GlobalExceptionHandler,10,178,1,1,2,32,1,16,0,16
 prestamos-service,com.tedesoft.prestamosservice.delivery.exception,ApiErrorResponse,0,40,0,0,0,11,0,7,0,7
-prestamos-service,com.tedesoft.prestamosservice.domain.entities,Prestamo,15,197,6,28,3,49,6,20,0,9
+prestamos-service,com.tedesoft.prestamosservice.domain.entities,Prestamo,15,231,6,36,3,59,6,25,0,10
 prestamos-service,com.tedesoft.prestamosservice.domain.entities,EstadoPrestamo,0,55,0,0,0,13,0,4,0,4
 prestamos-service,com.tedesoft.prestamosservice.delivery.security,PuntoEntradaAutenticacion,2,55,3,7,1,15,3,5,0,3
 prestamos-service,com.tedesoft.prestamosservice.delivery.security,SeguridadConfig,0,295,1,3,0,61,1,16,0,15
@@ -40,11 +41,11 @@ prestamos-service,com.tedesoft.prestamosservice.delivery.security,RespuestaError
 prestamos-service,com.tedesoft.prestamosservice.delivery.security,RegistroAccesoRechazado,0,69,1,7,0,11,1,7,0,4
 prestamos-service,com.tedesoft.prestamosservice.delivery.security,ManejadorAccesoDenegado,0,20,0,0,0,7,0,2,0,2
 prestamos-service,com.tedesoft.prestamosservice.domain.services,FechaServiceImpl,0,16,0,0,0,2,0,2,0,2
-prestamos-service,com.tedesoft.prestamosservice.domain.services,PrestamoServiceImpl,0,386,0,28,0,105,0,40,0,26
+prestamos-service,com.tedesoft.prestamosservice.domain.services,PrestamoServiceImpl,0,425,0,40,0,112,0,47,0,27
 prestamos-service,com.tedesoft.prestamosservice.domain.services,ValidadorFotos,33,99,9,13,5,16,7,6,0,2
 prestamos-service,com.tedesoft.prestamosservice.domain.services,PrestamoServiceImpl.new TransactionSynchronization() {...},5,19,0,2,2,5,0,3,0,2
-prestamos-service,com.tedesoft.prestamosservice.delivery.rest,PrestamoRestController,7,235,1,25,2,58,1,29,0,17
-prestamos-service,com.tedesoft.prestamosservice.delivery.rest.dto,PrestamoResponseDto,0,47,0,0,0,10,0,2,0,2
+prestamos-service,com.tedesoft.prestamosservice.delivery.rest,PrestamoRestController,7,237,1,25,2,58,1,29,0,17
+prestamos-service,com.tedesoft.prestamosservice.delivery.rest.dto,PrestamoResponseDto,0,52,0,0,0,11,0,2,0,2
 prestamos-service,com.tedesoft.prestamosservice.delivery.rest.dto,PrestamoRetrasadoResponseDto,0,32,0,0,0,7,0,2,0,2
 prestamos-service,com.tedesoft.prestamosservice.delivery.rest.dto,SolicitudPrestamoRequestDto,0,6,0,0,0,1,0,1,0,1
 prestamos-service,com.tedesoft.prestamosservice.delivery.rest.dto,FiltroPersonaDto,0,13,0,2,0,3,0,2,0,1
