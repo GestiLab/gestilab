@@ -5,7 +5,7 @@ set -euo pipefail
 CONTEXTO="${CONTEXTO:-kind-gestilab}"
 NS="gestilab"
 DIR="$(cd "$(dirname "$0")" && pwd)"
-FOTO="$DIR/comprobacion/foto-ejemplo.png"
+FOTO="$(cygpath -m "$DIR/comprobacion/foto-ejemplo.png" 2>/dev/null || echo "$DIR/comprobacion/foto-ejemplo.png")"
 PUERTO_INV="${PUERTO_INV:-18080}"
 PUERTO_PRE="${PUERTO_PRE:-18090}"
 PUERTO_KC="${PUERTO_KC:-18180}"
