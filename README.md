@@ -360,8 +360,8 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 - [Análisis de calidad en SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
 - Informes completos de cobertura (JaCoCo y LCOV): artefacto `informes-cobertura` de esa ejecución. GitHub lo conserva por tiempo limitado.
 
-[Resumen de cobertura](docs/cobertura/resumen.md): líneas 96,72 % en `inventario-service`,
-94,56 % en `prestamos-service` y 99,62 % en `cliente`; dominio 100 % y 94,48 %.
+[Resumen de cobertura](docs/cobertura/resumen.md): líneas 96,74 % en `inventario-service`,
+94,72 % en `prestamos-service` y 99,26 % en `cliente`; dominio 100 % y 94,88 %.
 
 | Requisito | Procedimiento | Resultado disponible |
 |---|---|---|
