@@ -366,7 +366,7 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 | Requisito | Procedimiento | Resultado disponible |
 |---|---|---|
 | RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | **Provisional** ([resultados](docs/mediciones/rq-01/resultados/resumen.md), etiqueta `rq01-base-provisional`, commit `5991a0e`): 0 archivos modificados en `prestamos-service`, 0 archivos de código en `inventario-service`, 0 registros de datos nuevos, tipo operativo en 0,0 min y préstamo de 5 días con autorización correcto. Falta la corrida oficial sobre la etiqueta del `main` de entrega. |
-| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | Pendiente de la corrida final sobre el `main` de entrega. La cobertura del dominio está en el [resumen de cobertura](docs/cobertura/resumen.md). |
+| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | [Cumple las cinco mediciones](docs/mediciones/rq-02/README.md#tabla-final) (corrida del 6 de diciembre de 2026 sobre `main`, commit `a05b65d`): cobertura del dominio de 100,0 % en `inventario-service` y 94,5 % en `prestamos-service`, conjunto completo en 23 s y 34 s, 0 llamadas al reloj del sistema, resultado idéntico con la fecha adelantada un año y regla del retraso invertida detectada por 7 pruebas. Más detalle en el [resumen de cobertura](docs/cobertura/resumen.md). |
 | RQ-03 Seguridad | [Medir RQ-03](docs/mediciones/rq-03/README.md) | [Cumple los seis criterios](docs/mediciones/rq-03/resultados/informe.md): 11 de 11 rutas del auxiliar con 403, 16 de 16 filas de la matriz y 17 de 17 peticiones sin token válido con 401. |
 
 ### Despliegue
