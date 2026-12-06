@@ -129,6 +129,22 @@ public class PrestamoServiceImpl implements IPrestamoService {
         return prestamoDao.save(prestamo);
     }
 
+    /**
+     * Rechaza una solicitud pendiente con el mismo bloqueo de fila: si otra persona la está autorizando
+     * a la vez, gana una sola decisión. No avisa a inventario porque la unidad nunca salió.
+     */
+    @Override
+    @Transactional
+    public Prestamo rechazar(Long prestamoId) {
+
+        Prestamo prestamo = buscarParaCambiarDeEstado(prestamoId);
+
+        // PENDIENTE_AUTORIZACION -> RECHAZADO
+        prestamo.rechazar();
+
+        return prestamoDao.save(prestamo);
+    }
+
     // ==========================================
     // SCRUM-19: ENTREGAR Y RECIBIR UNA UNIDAD
     // ==========================================

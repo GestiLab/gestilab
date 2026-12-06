@@ -68,7 +68,7 @@ class AutorizacionPrestamosTest {
     /** Quién alcanza cada endpoint. */
     private enum Quien { AMBOS, SOLO_USUARIO, SOLO_AUXILIAR }
 
-    /** Los 8 endpoints del servicio, con el rol que los alcanza. */
+    /** Los 10 endpoints del servicio, con el rol que los alcanza. */
     private record Endpoint(HttpMethod metodo, String ruta, Quien quien) {
         String etiqueta() {
             return metodo + " " + ruta;
@@ -82,6 +82,8 @@ class AutorizacionPrestamosTest {
             new Endpoint(HttpMethod.GET, BASE + "/1/foto-entrega", Quien.SOLO_AUXILIAR),
             new Endpoint(HttpMethod.GET, BASE + "/1/foto-devolucion", Quien.SOLO_AUXILIAR),
             new Endpoint(HttpMethod.GET, BASE + "/retrasos", Quien.SOLO_AUXILIAR),
+            new Endpoint(HttpMethod.PATCH, BASE + "/1/autorizar", Quien.SOLO_AUXILIAR),
+            new Endpoint(HttpMethod.PATCH, BASE + "/1/rechazar", Quien.SOLO_AUXILIAR),
             new Endpoint(HttpMethod.PATCH, BASE + "/1/entregar", Quien.SOLO_AUXILIAR),
             new Endpoint(HttpMethod.PATCH, BASE + "/1/recibir", Quien.SOLO_AUXILIAR));
 
@@ -116,6 +118,8 @@ class AutorizacionPrestamosTest {
                 .thenReturn(new IAlmacenamientoFotos.Foto(new byte[]{1, 2, 3}, "image/png"));
         when(prestamoService.solicitar(anyLong(), any()))
                 .thenReturn(prestamo(1L, TokensDePrueba.SUJETO_USUARIO));
+        when(prestamoService.autorizar(1L)).thenReturn(prestamo(1L, TokensDePrueba.SUJETO_USUARIO));
+        when(prestamoService.rechazar(1L)).thenReturn(prestamo(1L, TokensDePrueba.SUJETO_USUARIO));
     }
 
     @AfterEach

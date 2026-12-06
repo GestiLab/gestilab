@@ -50,6 +50,15 @@ describe('MisPrestamos (pantalla)', () => {
     http.verify();
   });
 
+  it('una solicitud rechazada se ve como "Rechazado" y sin fecha de devolución', async () => {
+    abrir();
+    http.expectOne(url).flush([{ ...PRESTAMOS[0], estado: 'RECHAZADO' }]);
+    await pintar();
+
+    const celdas = Array.from(filas()[0].querySelectorAll('td')).map((c) => c.textContent?.trim());
+    expect(celdas.slice(1)).toEqual(['Rechazado', '—']);
+  });
+
   it('muestra el número de inventario de cada unidad y no su identificador interno', async () => {
     abrir();
     http.expectOne(url).flush(PRESTAMOS);

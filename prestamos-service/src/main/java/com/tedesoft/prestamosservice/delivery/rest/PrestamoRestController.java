@@ -164,6 +164,16 @@ public class PrestamoRestController {
                 prestamoService.autorizar(id)));
     }
 
+    /**
+     * Rechaza una solicitud pendiente (PENDIENTE_AUTORIZACION a RECHAZADO). Solo el auxiliar.
+     * Libera la unidad y el cupo. Si el préstamo no existe responde 404; si ya no está pendiente, 409.
+     */
+    @PatchMapping("/{id}/rechazar")
+    public ResponseEntity<PrestamoResponseDto> rechazar(@PathVariable Long id) {
+        return ResponseEntity.ok(PrestamoResponseDto.desde(
+                prestamoService.rechazar(id)));
+    }
+
 
     /**
      * Registra la entrega (SOLICITADO a ENTREGADO). La fotografía es obligatoria (SCRUM-22, CA-5): llega como

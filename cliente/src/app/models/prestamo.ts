@@ -1,6 +1,6 @@
 // Forma de un préstamo TAL COMO LO ENTREGA el servicio de préstamos (GET /prestamos).
 
-export type EstadoPrestamo = 'PENDIENTE_AUTORIZACION' | 'SOLICITADO' | 'ENTREGADO' | 'DEVUELTO';
+export type EstadoPrestamo = 'PENDIENTE_AUTORIZACION' | 'SOLICITADO' | 'ENTREGADO' | 'DEVUELTO' | 'RECHAZADO';
 
 export interface Prestamo {
   id: number;
@@ -26,4 +26,5 @@ export const ETIQUETA_ESTADO_PRESTAMO: Record<EstadoPrestamo, string> = {
   SOLICITADO: 'solicitado',
   ENTREGADO: 'entregado',
   DEVUELTO: 'devuelto',
+  RECHAZADO: 'rechazado',
 };
