@@ -438,6 +438,17 @@ LINEA = re.compile(r"Acceso rechazado: fecha=(?P<fecha>\S+), estado=(?P<estado>\
                    r"metodo=(?P<metodo>\S+), ruta=(?P<ruta>\S+), rol=(?P<rol>.*?), motivo=(?P<motivo>.*)$")
 
 
+def es_de_esta_corrida(fecha, desde):
+    """¿La línea es de esta medición? Un archivo de registro puede traer líneas anteriores (por ejemplo, el
+    `kubectl logs` completo de un pod que ya llevaba rato en marcha). Si la fecha no se entiende, la línea se conserva."""
+    try:
+        fecha = re.sub(r"(\.\d{6})\d+", r"\1", fecha)      # Java puede escribir nanosegundos; Python admite 6 decimales
+        instante = datetime.fromisoformat(fecha)
+    except ValueError:
+        return True
+    return instante.tzinfo is None or instante >= desde
+
+
 def leer_registro(servicio, variable, desde):
     """Texto del registro de un servicio: de un archivo (variable de entorno) o de `docker compose logs`."""
     archivo = os.environ.get(variable)
@@ -464,7 +475,7 @@ def medir_registro(informe, desde):
             informe.seccion("## Registro de intentos rechazados (CA-3)\n\nNo se pudo leer el registro de "
                             f"{servicio}-service: sin él esta medición no cumple.\n")
             return
-        lineas = [m.groupdict() for m in map(LINEA.search, texto.splitlines()) if m]
+        lineas = [l for l in (m.groupdict() for m in map(LINEA.search, texto.splitlines()) if m) if es_de_esta_corrida(l["fecha"], desde)]
         vistas = Counter((l["metodo"], l["ruta"], int(l["estado"])) for l in lineas)
         for (svc, metodo, ruta, estado), veces in sorted(RECHAZOS.items()):
             if svc != servicio:
