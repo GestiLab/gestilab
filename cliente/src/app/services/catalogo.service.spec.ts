@@ -139,7 +139,7 @@ describe('CatalogoService', () => {
     expect(conTipo.request.params.get('tipoId')).toBe('2');
     conTipo.flush({ number: 0, totalElements: 0, content: [] });
 
-    servicio.cambiarSoloDisponibles(true);
+    servicio.cambiarEstado('DISPONIBLE');
     const conEstado = pedida();
     expect(conEstado.request.params.get('estado')).toBe('DISPONIBLE');
     conEstado.flush({ number: 0, totalElements: 0, content: [] });
@@ -153,7 +153,7 @@ describe('CatalogoService', () => {
     // Quitar cada filtro deja de enviarlo
     servicio.cambiarTipo(null);
     responder(0, 0);
-    servicio.cambiarSoloDisponibles(false);
+    servicio.cambiarEstado(null);
     responder(0, 0);
     servicio.buscar('');
     const sinNada = pedida();
@@ -161,6 +161,47 @@ describe('CatalogoService', () => {
     expect(sinNada.request.params.has('estado')).toBe(false);
     expect(sinNada.request.params.has('nombre')).toBe(false);
     sinNada.flush({ number: 0, totalElements: 0, content: [] });
+  });
+
+  it('cambiarEstado envía el valor exacto de cada estado, de uno en uno, y vuelve a la página 1', () => {
+    servicio.cargarPagina();
+    responder(0, 120);
+    servicio.siguiente();
+    responder(1, 120);
+
+    for (const estado of ['DISPONIBLE', 'PRESTADA', 'EN_REVISION', 'FUERA_DE_SERVICIO', 'NO_DISPONIBLE'] as const) {
+      servicio.cambiarEstado(estado);
+      const peticion = pedida();
+      expect(peticion.request.params.get('estado')).toBe(estado);
+      expect(peticion.request.params.get('page')).toBe('0');
+      expect(servicio.estado()).toBe(estado);
+      peticion.flush({ number: 0, totalElements: 5, content: [] });
+    }
+
+    servicio.cambiarEstado(null);                             // "Todos": ya no envía el parámetro
+    const todos = pedida();
+    expect(todos.request.params.has('estado')).toBe(false);
+    expect(servicio.estado()).toBeNull();
+    todos.flush({ number: 0, totalElements: 5, content: [] });
+  });
+
+  it('quitarFiltros limpia estado, tipo y búsqueda y pide la primera página sin filtros', () => {
+    servicio.cambiarTipo(2);
+    responder(0, 0);
+    servicio.cambiarEstado('PRESTADA');
+    responder(0, 0);
+    servicio.buscar('osc');
+    responder(0, 0);
+    expect(servicio.hayFiltros()).toBe(true);
+
+    servicio.quitarFiltros();
+    const peticion = pedida();
+    expect(peticion.request.params.has('tipoId')).toBe(false);
+    expect(peticion.request.params.has('estado')).toBe(false);
+    expect(peticion.request.params.has('nombre')).toBe(false);
+    expect(peticion.request.params.get('page')).toBe('0');
+    expect(servicio.hayFiltros()).toBe(false);
+    peticion.flush({ number: 0, totalElements: 0, content: [] });
   });
 
   it('limpiarFiltros olvida los filtros guardados', () => {
@@ -283,7 +324,7 @@ describe('CatalogoService', () => {
     it('SCRUM-39 CA-3: pide la misma página con los mismos filtros', () => {
       servicio.cambiarTipo(2);
       responder(0, 120);
-      servicio.cambiarSoloDisponibles(true);
+      servicio.cambiarEstado('DISPONIBLE');
       responder(0, 120);
       servicio.siguiente();
       responder(1, 120);

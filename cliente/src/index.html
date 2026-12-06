@@ -6,8 +6,77 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M17 5v10.5L7.6 31.2A4 4 0 0 0 11 37.2h18a4 4 0 0 0 3.4-6L23 15.5V5z' fill='%230F6060'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#0F6060">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Aplica el tema antes de pintar, para que no parpadee. TemaService toma el relevo al arrancar.
+    (function () {
+      var guardado = null;
+      try { guardado = localStorage.getItem('gestilab-tema'); } catch (e) { /* sin almacenamiento: se usa el del sistema */ }
+      var oscuro = guardado ? guardado === 'oscuro' : window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-tema', oscuro ? 'oscuro' : 'claro');
+    })();
+  </script>
 </head>
 <body>
+  <!-- Hoja de íconos: los usa el componente app-icono. Nada se descarga. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs><clipPath id="gl-matraz"><path d="M17 5v10.5L7.6 31.2A4 4 0 0 0 11 37.2h18a4 4 0 0 0 3.4-6L23 15.5V5z"/></clipPath></defs>
+    <symbol id="logo" viewBox="0 0 40 40">
+      <path d="M17 5v10.5L7.6 31.2A4 4 0 0 0 11 37.2h18a4 4 0 0 0 3.4-6L23 15.5V5z" style="fill:var(--c-superficie);stroke:none"/>
+      <g clip-path="url(#gl-matraz)" style="stroke:none">
+        <rect x="0" y="23" width="40" height="18" style="fill:var(--c-marca)"/>
+        <path d="M14 23v16M20 23v16M26 23v16M0 28h40M0 33h40" style="stroke:var(--c-superficie);stroke-opacity:.4;stroke-width:.9;fill:none"/>
+        <circle cx="23.5" cy="19.2" r="2.2" style="fill:var(--c-accion)"/>
+      </g>
+      <path d="M17 5v10.5L7.6 31.2A4 4 0 0 0 11 37.2h18a4 4 0 0 0 3.4-6L23 15.5V5M14.5 5h11" style="fill:none;stroke:var(--c-titulo);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>
+    </symbol>
+    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/></symbol>
+    <symbol id="i-catalogo" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-prestamos" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5M9 11h6M9 15h4"/></symbol>
+    <symbol id="i-atender" viewBox="0 0 24 24"><path d="m4 13 2.4-7.2A2 2 0 0 1 8.3 4.5h7.4a2 2 0 0 1 1.9 1.3L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13h4.5l1 2.5h5l1-2.5H20"/></symbol>
+    <symbol id="i-retrasos" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-tipos" viewBox="0 0 24 24"><path d="M3.5 12V5A1.5 1.5 0 0 1 5 3.5h7L20.5 12 13 20.5z"/><circle cx="8" cy="8" r="1.2"/></symbol>
+    <symbol id="i-unidades" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.7L16 9.5"/></symbol>
+    <symbol id="i-salida" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-3-3 3 3-3 3"/></symbol>
+    <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m20 20-5.2-5.2"/></symbol>
+    <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4zM12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-fuera" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+    <symbol id="i-nodisp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3.2"/><path d="M8.5 12h7"/></symbol>
+    <symbol id="i-arena" viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3v3.5l4 5.5-4 5.5V21M16 3v3.5L12 12l4 5.5V21"/></symbol>
+    <symbol id="i-devuelto" viewBox="0 0 24 24"><path d="m9 14-5-5 5-5M4 9h10.5a5 5 0 0 1 0 10H12"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13.4" r="3.2"/></symbol>
+    <symbol id="i-entrar" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l4 4-4 4M14 12H4"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+    <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m20 20-5.2-5.2"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-editar" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol>
+    <symbol id="i-refrescar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></symbol>
+    <symbol id="e-multimetro" viewBox="0 0 48 48"><rect x="12" y="5" width="24" height="38" rx="6"/><rect x="17" y="10" width="14" height="9" rx="2.5"/><circle cx="24" cy="30" r="5"/><path d="M24 30v-3M18 40h2M28 40h2"/></symbol>
+    <symbol id="e-osciloscopio" viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="31" rx="6"/><rect x="9" y="13" width="23" height="21" rx="3"/><path d="M11 24c3-8 5-8 8 0s5 8 8 0"/><circle cx="38" cy="17" r="2.5"/><circle cx="38" cy="26" r="2.5"/><path d="M12 43h4M32 43h4"/></symbol>
+    <symbol id="e-fuente" viewBox="0 0 48 48"><rect x="4" y="11" width="40" height="26" rx="6"/><rect x="9" y="16" width="16" height="8" rx="2.5"/><circle cx="34" cy="20" r="4.5"/><path d="M34 20l2-2"/><circle cx="13" cy="31" r="2"/><circle cx="21" cy="31" r="2"/><circle cx="34" cy="31" r="2"/></symbol>
+    <symbol id="e-protoboard" viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="32" rx="6"/><path d="M8 24h32"/><path d="M11 15h.01M17 15h.01M23 15h.01M29 15h.01M35 15h.01M11 19h.01M17 19h.01M23 19h.01M29 19h.01M35 19h.01M11 29h.01M17 29h.01M23 29h.01M29 29h.01M35 29h.01M11 33h.01M17 33h.01M23 33h.01M29 33h.01M35 33h.01"/></symbol>
+    <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-usuario" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-siguiente" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-anterior" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="e-portatil" viewBox="0 0 48 48"><rect x="9" y="11" width="30" height="21" rx="3"/><path d="M4 38h40l-3.5-6h-33z"/></symbol>
+    <symbol id="i-equipo" viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="30" rx="6"/><path d="M13 18h22M13 26h12"/><circle cx="33" cy="29" r="2.5"/></symbol>
+    <symbol id="arte-vacio" viewBox="0 0 160 130">
+      <ellipse cx="80" cy="66" rx="72" ry="58" style="fill:var(--c-marca-suave);stroke:none"/>
+      <path d="M71 22v26L48 92a8 8 0 0 0 7 12h50a8 8 0 0 0 7-12L89 48V22" style="fill:var(--c-superficie);stroke:var(--c-titulo);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round"/>
+      <path d="M66 22h28" style="stroke:var(--c-titulo);stroke-width:3.5;stroke-linecap:round"/>
+      <path d="M56 82h48M52 92h56" style="stroke:var(--c-marca);stroke-opacity:.45;stroke-width:2"/>
+      <circle cx="118" cy="38" r="12" style="fill:var(--c-superficie);stroke:var(--c-accion);stroke-width:3.5"/>
+      <path d="m127 47 9 9" style="stroke:var(--c-accion);stroke-width:3.5;stroke-linecap:round"/>
+    </symbol>
+  </svg>
   <app-root></app-root>
 </body>
 </html>

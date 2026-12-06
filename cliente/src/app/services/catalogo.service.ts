@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { PaginaUnidades, TipoEquipo, Unidad } from '../models/unidad';
+import { EstadoUnidad, PaginaUnidades, TipoEquipo, Unidad } from '../models/unidad';
 
 // Unidades por página: el criterio de aceptación pide 20.
 const TAMANO_PAGINA = 20;
@@ -33,7 +33,7 @@ export class CatalogoService {
   private readonly _consultado      = signal(false);   // ya hubo al menos una respuesta
   // Filtros elegidos por el usuario
   private readonly _tipoId            = signal<number | null>(null);
-  private readonly _soloDisponibles   = signal(false);
+  private readonly _estado            = signal<EstadoUnidad | null>(null);
   private readonly _busqueda          = signal('');
 
   // Para cancelar la petición anterior si el usuario pide otra antes de que responda.
@@ -50,6 +50,10 @@ export class CatalogoService {
   readonly totalElementos  = this._totalElementos.asReadonly();
   readonly cargando        = this._cargando.asReadonly();
   readonly error           = this._error.asReadonly();
+  // Filtros activos, para que la pantalla marque la opción elegida sin guardar copias.
+  readonly estado          = this._estado.asReadonly();
+  readonly tipoId          = this._tipoId.asReadonly();
+  readonly busqueda        = this._busqueda.asReadonly();
 
   // ── Estado calculado (CA-9): se recalcula solo cuando cambian las señales ─
   // 120 unidades / 20 por página = 6 páginas. Sin resultados = 0 páginas.
@@ -57,6 +61,9 @@ export class CatalogoService {
   // Mientras llega una respuesta los botones quedan deshabilitados: evita saltar páginas con clics rápidos.
   readonly anteriorDeshabilitado  = computed(() => this._cargando() || this._paginaActual() <= 0);
   readonly siguienteDeshabilitado = computed(() => this._cargando() || this._paginaActual() + 1 >= this.totalPaginas());
+  readonly hayFiltros = computed(
+    () => this._estado() !== null || this._tipoId() !== null || this._busqueda() !== '',
+  );
   readonly sinResultados = computed(
     () => this._consultado() && !this._cargando() && !this._error() && this._totalElementos() === 0,
   );
@@ -127,8 +134,8 @@ export class CatalogoService {
       });
   }
 
-  // (propuesta) GET /tipos-equipo para llenar el selector. Si falla, el selector queda
-  // vacío pero el catálogo sigue funcionando.
+  // (propuesta) GET /tipos-equipo para llenar las píldoras de tipo. Si falla, quedan
+  // solo "Todos" pero el catálogo sigue funcionando.
   cargarTipos(): void {
     this.http.get<TipoEquipo[]>(this.tiposUrl).subscribe({
       next: (tipos) => this._tipos.set(tipos),
@@ -142,8 +149,10 @@ export class CatalogoService {
     this.cargarPagina(0);
   }
 
-  cambiarSoloDisponibles(valor: boolean): void {
-    this._soloDisponibles.set(valor);
+  // Un solo estado a la vez; null = todos. El valor viaja tal cual lo entiende la API.
+  // Qué estados puede pedir cada rol lo decide la pantalla con `estadosFiltrables` (models/unidad.ts).
+  cambiarEstado(estado: EstadoUnidad | null): void {
+    this._estado.set(estado);
     this.cargarPagina(0);
   }
 
@@ -156,8 +165,14 @@ export class CatalogoService {
   // guardados en este servicio (que vive toda la sesión) también se limpian.
   limpiarFiltros(): void {
     this._tipoId.set(null);
-    this._soloDisponibles.set(false);
+    this._estado.set(null);
     this._busqueda.set('');
+  }
+
+  // "Quitar filtros": limpia estado, tipo y búsqueda y vuelve a la primera página.
+  quitarFiltros(): void {
+    this.limpiarFiltros();
+    this.cargarPagina(0);
   }
 
   siguiente(): void {
@@ -178,7 +193,8 @@ export class CatalogoService {
     let params = new HttpParams().set('page', pagina).set('size', tamano);
     const tipoId = this._tipoId();
     if (tipoId !== null)           params = params.set('tipoId', tipoId);
-    if (this._soloDisponibles())   params = params.set('estado', 'DISPONIBLE');
+    const estado = this._estado();
+    if (estado !== null)           params = params.set('estado', estado);
     if (this._busqueda() !== '')   params = params.set('nombre', this._busqueda());
     return params;
   }

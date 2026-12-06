@@ -1,92 +1,128 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, OnInit, inject, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PrestamosService } from '../../services/prestamos.service';
-import { ETIQUETA_ESTADO_PRESTAMO } from '../../models/prestamo';
+import { EtiquetaPrestamo } from '../etiqueta-prestamo/etiqueta-prestamo';
+import { formatearFecha } from '../../utils/formato';
+import { Icono } from '../icono/icono';
+
+// Frase corta, en lenguaje simple, que dice qué sigue en cada estado.
+const AYUDA_ESTADO: Record<string, string | undefined> = {
+  PENDIENTE_AUTORIZACION: 'Esperando que el auxiliar apruebe tu solicitud.',
+  SOLICITADO: 'Tu solicitud está lista. Pasa por el laboratorio a recoger el equipo.',
+  ENTREGADO: 'Ya tienes el equipo contigo.',
+  DEVUELTO: 'Ya lo devolviste. ¡Gracias!',
+  RECHAZADO: 'No se aprobó esta solicitud.',
+};
 
 // Este componente SOLO muestra lo que dice el servicio y le avisa lo que la persona hace.
 // La fecha de devolución y el estado salen de la respuesta: aquí no se calcula nada (SCRUM-35 CA-6).
 @Component({
   selector: 'app-mis-prestamos',
+  imports: [NgTemplateOutlet, RouterLink, Icono, EtiquetaPrestamo],
   styles: [`
-    button { min-height: 44px; padding: 0 0.75rem; }
-    .tabla { overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; }
-    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; }
-    .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden;
-                   clip: rect(0 0 0 0); white-space: nowrap; }
+    .resumen { color: var(--c-tinta-suave); margin: 0 0 var(--s-4); }
+    .prestamo { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4) var(--s-5); }
+    .ayuda { margin: 0; color: var(--c-tinta-suave); font-size: var(--t-sm); }
+    .plazo { display: flex; align-items: center; gap: var(--s-3); margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--c-marca-suave); color: var(--c-marca-texto); font-size: var(--t-sm); }
+    .plazo .icono { width: 1.4rem; height: 1.4rem; }
+    .plazo strong { font-size: var(--t-base); white-space: nowrap; }
+    .plazo--previsto { background: var(--c-superficie-2); color: var(--c-tinta-suave); }
   `],
   template: `
-    <section>
-      <h2 #encabezado tabindex="-1">Mis préstamos</h2>
+    <section aria-labelledby="titulo-mis-prestamos">
+      <div class="pagina-cabecera">
+        <h2 id="titulo-mis-prestamos" #encabezado tabindex="-1">Mis préstamos</h2>
+        <p>Mira cómo va cada equipo que pediste y cuándo debes devolverlo.</p>
+      </div>
 
       <!-- Región siempre presente para que el lector de pantalla anuncie los cambios (SCRUM-35 CA-5) -->
-      <p role="status" aria-live="polite">
+      <div role="status" aria-live="polite">
         @if (prestamos.cargando()) {
-          Cargando tus préstamos…
+          <p class="texto-estado">Cargando tus préstamos…</p>
         } @else if (prestamos.sinPrestamos()) {
-          No tienes préstamos.
+          <div class="tarjeta estado-vacio">
+            <app-icono nombre="i-prestamos" />
+            <h3>No tienes préstamos</h3>
+            <p>Aún no tienes préstamos. Cuando solicites un equipo, aparecerá aquí.</p>
+            <a class="boton principal" routerLink="/catalogo"><app-icono nombre="i-catalogo" />Ir al catálogo</a>
+          </div>
         } @else if (!prestamos.error()) {
-          Tienes {{ prestamos.misPrestamos().length }} {{ prestamos.misPrestamos().length === 1 ? 'préstamo' : 'préstamos' }}
+          <p class="resumen">Tienes {{ prestamos.misPrestamos().length }} {{ prestamos.misPrestamos().length === 1 ? 'préstamo' : 'préstamos' }}</p>
         }
-      </p>
+      </div>
 
       <!-- Error y reintento (SCRUM-35 CA-5) -->
       <div role="alert">
         @if (prestamos.error()) {
-          <p>{{ prestamos.error() }}</p>
+          <p class="aviso aviso--error"><app-icono nombre="i-alerta" />{{ prestamos.error() }}</p>
         }
       </div>
       @if (prestamos.error()) {
-        <button type="button" (click)="reintentar()">Reintentar</button>
+        <div class="acciones-error">
+          <button type="button" (click)="reintentar()"><app-icono nombre="i-refrescar" />Reintentar</button>
+        </div>
+      }
+
+      @if (prestamos.cargando() && !prestamos.mostrarLista()) {
+        <div class="rejilla-tarjetas" aria-hidden="true">
+          <div class="esqueleto"></div><div class="esqueleto"></div><div class="esqueleto"></div>
+        </div>
       }
 
       <!-- Lista (SCRUM-35 CA-4) -->
       @if (prestamos.mostrarLista()) {
-        <!-- tabindex y role: con teclado se puede desplazar la tabla cuando no cabe en pantallas angostas -->
-        <div class="tabla" role="region" aria-label="Tabla de mis préstamos" tabindex="0">
-          <table>
-            <caption class="solo-lector">Mis préstamos</caption>
-            <thead>
-              <tr>
-                <th scope="col">Unidad</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Fecha de devolución</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (prestamo of prestamos.misPrestamos(); track prestamo.id) {
-                <tr>
-                  <td>{{ prestamos.numerosDeUnidad()[prestamo.unidadId] ?? prestamo.unidadId }}</td>
-                  <td>{{ etiqueta(prestamo.estado) }}</td>
-                  <td>{{ prestamo.estado === 'RECHAZADO' ? '—' : formatearFecha(prestamo.fechaDevolucionPrevista) }}</td>
-                </tr>
+        <ul class="rejilla-tarjetas" aria-label="Mis préstamos">
+          @for (prestamo of prestamos.misPrestamos(); track prestamo.id) {
+            <li class="tarjeta prestamo">
+              <div class="tarjeta-cabecera">
+                <span class="insignia" aria-hidden="true"><app-icono nombre="i-equipo" /></span>
+                <div class="tarjeta-titulos">
+                  <app-etiqueta-prestamo [estado]="prestamo.estado" />
+                  <h3>Unidad {{ prestamos.numerosDeUnidad()[prestamo.unidadId] ?? prestamo.unidadId }}</h3>
+                </div>
+              </div>
+              @if (ayuda(prestamo.estado); as frase) {
+                <p class="ayuda">{{ frase }}</p>
               }
-            </tbody>
-          </table>
-        </div>
+              @switch (prestamo.estado) {
+                @case ('SOLICITADO') { <ng-container *ngTemplateOutlet="plazoActivo; context: { fecha: prestamo.fechaDevolucionPrevista }" /> }
+                @case ('ENTREGADO') { <ng-container *ngTemplateOutlet="plazoActivo; context: { fecha: prestamo.fechaDevolucionPrevista }" /> }
+                @case ('RECHAZADO') { }
+                @case ('DEVUELTO') { }
+                @default {
+                  <p class="plazo plazo--previsto">
+                    <app-icono nombre="i-retrasos" />
+                    <span>Devolución prevista: <strong><time [attr.datetime]="prestamo.fechaDevolucionPrevista">{{ formatearFecha(prestamo.fechaDevolucionPrevista) }}</time></strong></span>
+                  </p>
+                }
+              }
+            </li>
+          }
+        </ul>
       }
     </section>
+
+    <!-- El plazo que importa: va grande y con ícono para que no se pase -->
+    <ng-template #plazoActivo let-fecha="fecha">
+      <p class="plazo">
+        <app-icono nombre="i-retrasos" />
+        <span>Devuelve el equipo antes del <strong><time [attr.datetime]="fecha">{{ formatearFecha(fecha) }}</time></strong></span>
+      </p>
+    </ng-template>
   `,
 })
 export class MisPrestamos implements OnInit {
 
   protected readonly prestamos = inject(PrestamosService);
-  // Se tipa como parcial porque el servicio puede traer un estado que el cliente aún no conoce.
-  protected readonly etiquetaEstado: Record<string, string | undefined> = ETIQUETA_ESTADO_PRESTAMO;
+  protected readonly formatearFecha = formatearFecha;
 
   // El encabezado de la pantalla: a donde se manda el foco cuando el botón Reintentar desaparece.
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
-  // El modelo guarda los estados en minúscula (para usarlos dentro de una frase): en la tabla va con mayúscula inicial.
-  protected etiqueta(estado: string): string {
-    const texto = this.etiquetaEstado[estado] ?? estado;
-    return texto.charAt(0).toUpperCase() + texto.slice(1);
-  }
-
-  // "2026-11-20" → "20/11/2026". Solo reordena el texto: no usa Date, porque Date interpretaría
-  // la fecha en otra zona horaria y podría mostrar el día anterior.
-  protected formatearFecha(fecha: string): string {
-    const partes = fecha.split('-');
-    return partes.length === 3 ? partes.reverse().join('/') : fecha;
+  // Un estado que el cliente aún no conoce no lleva frase de ayuda: la etiqueta ya lo muestra tal cual.
+  protected ayuda(estado: string): string | undefined {
+    return AYUDA_ESTADO[estado];
   }
 
   ngOnInit(): void {

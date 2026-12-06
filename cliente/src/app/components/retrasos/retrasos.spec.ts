@@ -17,8 +17,11 @@ describe('Retrasos (pantalla)', () => {
   const url = `${environment.prestamosApiUrl}/prestamos/retrasos`;
 
   const html = () => fixture.nativeElement as HTMLElement;
-  const filas = () => Array.from(html().querySelectorAll('tbody tr'));
-  const celdas = (fila: Element) => Array.from(fila.querySelectorAll('td')).map((c) => c.textContent?.trim());
+  const tarjetas = () => Array.from(html().querySelectorAll('ul.rejilla-tarjetas > li'));
+  const texto = (elemento: Element) => elemento.textContent?.replace(/\s+/g, ' ').trim();
+  // Lo que dice cada dato de la tarjeta, por ejemplo { Persona: 'sub-ana' }.
+  const datos = (tarjeta: Element) => Object.fromEntries(
+    Array.from(tarjeta.querySelectorAll('dl > div')).map((d) => [texto(d.querySelector('dt')!), texto(d.querySelector('dd')!)]));
   const boton = (texto: string) =>
     Array.from(html().querySelectorAll('button')).find((b) => b.textContent?.includes(texto));
 
@@ -51,35 +54,52 @@ describe('Retrasos (pantalla)', () => {
 
   afterEach(() => http.verify());
 
-  it('SCRUM-38 CA-1: muestra una fila por préstamo con unidad, persona, fecha y días de retraso', async () => {
+  it('SCRUM-38 CA-1: muestra una tarjeta por préstamo con unidad, persona, fecha y días de retraso, en el orden del servicio', async () => {
     await abrirConRespuesta(RETRASOS);
 
-    expect(filas().length).toBe(2);
-    expect(celdas(filas()[0])).toEqual(['12', 'sub-ana', '20/11/2026', '6']);
-    expect(celdas(filas()[1])).toEqual(['31', 'sub-luis', '10/11/2026', '16']);
-    expect(html().querySelector('[role="status"]')?.textContent).toContain('Hay 2 préstamos retrasados');
+    expect(tarjetas().length).toBe(2);
+    expect(texto(tarjetas()[0].querySelector('h3')!)).toBe('Unidad 12');
+    expect(datos(tarjetas()[0])).toEqual({ Persona: 'sub-ana', 'Debía devolverlo el': '20/11/2026' });
+    expect(texto(tarjetas()[0].querySelector('.etiqueta--retraso')!)).toBe('6 días de retraso');
+    expect(texto(tarjetas()[1].querySelector('h3')!)).toBe('Unidad 31');
+    expect(datos(tarjetas()[1])).toEqual({ Persona: 'sub-luis', 'Debía devolverlo el': '10/11/2026' });
+    expect(texto(tarjetas()[1].querySelector('.etiqueta--retraso')!)).toBe('16 días de retraso');
   });
 
-  it('SCRUM-38 CA-1: la tabla tiene encabezados de columna', async () => {
+  it('muestra destacada la cifra de préstamos con retraso en la región de estado', async () => {
     await abrirConRespuesta(RETRASOS);
 
-    const encabezados = Array.from(html().querySelectorAll('th[scope="col"]')).map((t) => t.textContent?.trim());
-    expect(encabezados).toEqual(['Unidad', 'Persona', 'Fecha de devolución', 'Días de retraso']);
+    const estado = html().querySelector('[role="status"]')!;
+    expect(estado.querySelector('.cifra')?.textContent?.trim()).toBe('2');
+    expect(texto(estado)).toContain('2 préstamos con retraso');
   });
 
-  it('SCRUM-38 CA-2: sin retrasos dice con claridad que no hay y no dibuja la tabla', async () => {
+  it('SCRUM-38 CA-1: la lista tiene nombre y cada dato de la tarjeta está rotulado', async () => {
+    await abrirConRespuesta(RETRASOS);
+
+    expect(html().querySelector('ul.rejilla-tarjetas')?.getAttribute('aria-label')).toBe('Préstamos retrasados');
+    expect(Object.keys(datos(tarjetas()[0]))).toEqual(['Persona', 'Debía devolverlo el']);
+    expect(tarjetas()[0].querySelector('time')?.getAttribute('datetime')).toBe('2026-11-20');
+    // El ícono acompaña al texto: el retraso no se comunica solo con el color.
+    expect(tarjetas()[0].querySelector('.etiqueta--retraso app-icono')).not.toBeNull();
+  });
+
+  it('SCRUM-38 CA-2: sin retrasos dice con claridad que todo está al día y no dibuja la lista', async () => {
     await abrirConRespuesta([]);
 
+    expect(html().querySelector('[role="status"]')?.textContent).toContain('¡Todo al día!');
     expect(html().querySelector('[role="status"]')?.textContent).toContain('No hay préstamos retrasados.');
-    expect(html().querySelector('table')).toBeNull();
+    expect(html().querySelector('ul.rejilla-tarjetas')).toBeNull();
+    expect(html().querySelector('.cifra')).toBeNull();
   });
 
-  it('SCRUM-38 CA-3: mientras espera muestra "Cargando" y ninguna tabla', async () => {
+  it('SCRUM-38 CA-3: mientras espera muestra "Cargando" con esqueletos y ninguna lista', async () => {
     abrir();
     await pintar();
 
     expect(html().querySelector('[role="status"]')?.textContent).toContain('Cargando retrasos');
-    expect(html().querySelector('table')).toBeNull();
+    expect(html().querySelectorAll('.esqueleto').length).toBeGreaterThan(0);
+    expect(html().querySelector('ul.rejilla-tarjetas')).toBeNull();
     http.expectOne(url).flush(RETRASOS);
   });
 
@@ -90,7 +110,7 @@ describe('Retrasos (pantalla)', () => {
 
     expect(html().querySelector('[role="alert"]')?.textContent).toContain('No hay conexión con el servicio de préstamos');
     expect(boton('Reintentar')).toBeDefined();
-    expect(html().querySelector('table')).toBeNull();
+    expect(html().querySelector('ul.rejilla-tarjetas')).toBeNull();
   });
 
   it('SCRUM-38 CA-3: "Reintentar" vuelve a pedir y, si responde bien, muestra la lista', async () => {
@@ -102,15 +122,22 @@ describe('Retrasos (pantalla)', () => {
     http.expectOne(url).flush(RETRASOS);
     await pintar();
 
-    expect(filas().length).toBe(2);
+    expect(tarjetas().length).toBe(2);
     expect(boton('Reintentar')).toBeUndefined();
   });
 
   it('el aviso usa el singular cuando hay un solo préstamo retrasado', async () => {
     await abrirConRespuesta([RETRASOS[0]]);
 
-    expect(html().querySelector('[role="status"]')?.textContent).toContain('Hay 1 préstamo retrasado');
+    expect(texto(html().querySelector('[role="status"]')!)).toContain('1 préstamo con retraso');
     expect(html().querySelector('[role="status"]')?.textContent).not.toContain('préstamos');
+    expect(texto(tarjetas()[0].querySelector('.etiqueta--retraso')!)).toBe('6 días de retraso');
+  });
+
+  it('con un solo día de retraso la etiqueta usa el singular', async () => {
+    await abrirConRespuesta([{ ...RETRASOS[0], diasRetraso: 1 }]);
+
+    expect(texto(tarjetas()[0].querySelector('.etiqueta--retraso')!)).toBe('1 día de retraso');
   });
 
   it('al pulsar Reintentar el foco pasa al encabezado y no se pierde', async () => {
@@ -130,7 +157,7 @@ describe('Retrasos (pantalla)', () => {
     vi.setSystemTime(new Date('2035-01-01T12:00:00Z'));
     try {
       await abrirConRespuesta(RETRASOS);
-      expect(celdas(filas()[0])[3]).toBe('6');
+      expect(texto(tarjetas()[0].querySelector('.etiqueta--retraso')!)).toBe('6 días de retraso');
     } finally {
       vi.useRealTimers();
     }
