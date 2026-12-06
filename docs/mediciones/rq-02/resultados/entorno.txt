@@ -2,3 +2,7 @@ commit medido : a05b65d (archivos sin commitear: 0)
 fecha         : 2026-12-06 00:45:23 -05
 java          : java version "21.0.12" 2026-07-21 LTS
 maven         : Apache Maven 3.10.0 (c43a36b8d67be7e0805a411bc0898af1a51f5472)
+sistema       : Darwin 27.0.0 arm64
+núcleos       : 10
+docker        : 10 CPU, 8319504384 bytes de memoria, servidor 29.7.2
+nota          : las tres líneas anteriores se leyeron de la misma máquina el 2026-12-06, después de la corrida (entonces solo se guardaron commit, fecha, Java y Maven); 8319504384 bytes son 7,75 GiB (8,3 GB)

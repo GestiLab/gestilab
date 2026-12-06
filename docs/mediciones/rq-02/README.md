@@ -34,8 +34,9 @@ Limpieza de lo que crea en Docker (opcional): `docker rmi gestilab-rq02-faketime
 
 - **El contenedor** parte de `maven:3.9-eclipse-temurin-21-alpine` (la imagen de Maven de referencia del proyecto) y
   agrega `libfaketime`; su Dockerfile está en esta carpeta y no en los servicios. La mayoría de las pruebas usan H2 y corren
-  dentro del contenedor; las que usan Docker de verdad (Testcontainers con PostgreSQL y RabbitMQ en
-  `prestamos-service`, 8 de ellas más 2 opcionales) **se saltan** porque dentro del contenedor no hay Docker. Se saltan
+  dentro del contenedor; las que necesitan Docker de verdad (Testcontainers con PostgreSQL y RabbitMQ, más tres de
+  integración: 17 en `prestamos-service`, dos de ellas opcionales, y 3 en `inventario-service`; el desglose está en la
+  [tabla final](#tabla-final)) **se saltan** porque dentro del contenedor no hay Docker. Se saltan
   igual con la fecha normal y con la adelantada, así que el "idéntico" cubre las demás. `faketime.txt` y `resumen.md`
   dicen cuántas se saltan por servicio y cuáles son; el informe final debe citar esa cifra. Con la fecha adelantada corre sin red (`mvn -o`), porque con otra fecha fallaría la
   validación de los certificados de descarga.
@@ -71,6 +72,5 @@ Máquina: macOS con 10 núcleos y 7,7 GiB (8,3 GB) para Docker, la misma configu
 | Regla del retraso invertida | detectada: 7 pruebas fallan y nombran la regla (`reglaRetraso…`) | al menos una prueba falla nombrando la regla |
 
 - Los archivos de la corrida están en `resultados/` (`resumen.md`, `cobertura.txt`, `jacoco-*.csv`, `tiempos.txt`, `reloj-sistema.txt`, `faketime.txt`, `regla-invertida.txt`, `entorno.txt`). Los registros completos de Maven y de libfaketime no se guardan en el repositorio por su tamaño (más de 3 MB); `medir.sh` los vuelve a generar.
-- Una corrida anterior el mismo día, sobre el mismo commit, dio los mismos resultados; solo cambió el tiempo de `prestamos-service` (33 s en lugar de 34 s).
 - El margen de tiempo de `prestamos-service` es de 26 s. En los ensayos del 17 de noviembre fue de 12 a 18 s, y los números dependen de la máquina.
 - Las 17 pruebas de `prestamos-service` que no se comparan son 11 de concurrencia con PostgreSQL real, 3 del evento hacia RabbitMQ real y 3 de integración (cliente HTTP de inventario, fotos en S3 simulado y reversa al guardar fotos). Las 3 de `inventario-service` son el consumo del evento desde RabbitMQ real. Quince de las 17 corren en el `mvn verify` normal, con Docker; las otras dos (`AlmacenamientoFotosS3MockTest` e `InventarioHttpClientIntegracionTest`) son opcionales, solo se activan con `-Dgestilab.s3mock.test=true` y `INVENTARIO_IT=true`, y son las 2 omitidas de las 352 de `prestamos-service`. Las de `inventario-service` también corren con Docker.
