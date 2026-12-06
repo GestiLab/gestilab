@@ -9,9 +9,9 @@ public enum ResultadoEventoEstado {
     SIN_CAMBIO,
     /** El evento es anterior (o simultáneo, con otro estado) al último aplicado: se conserva lo más reciente. */
     FUERA_DE_ORDEN,
-    /** La unidad está en revisión o fuera de servicio: el evento no puede cambiarla. */
+    /** La unidad está en revisión o fuera de servicio, o el evento pide revisión de una que no estaba prestada: no cambia. */
     NO_APLICABLE,
-    /** El evento trae un estado que este flujo no maneja: solo PRESTADA y DISPONIBLE. */
+    /** El evento trae un estado que este flujo no maneja: solo PRESTADA, DISPONIBLE y EN_REVISION (RF-10). */
     ESTADO_NO_ADMITIDO,
     /** La unidad no existe. */
     UNIDAD_INEXISTENTE

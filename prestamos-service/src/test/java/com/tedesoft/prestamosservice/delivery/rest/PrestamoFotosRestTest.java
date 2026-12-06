@@ -15,6 +15,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import com.tedesoft.prestamosservice.domain.exception.FotoInvalidaException;
+import com.tedesoft.prestamosservice.domain.exception.DatosInvalidosException;
 import com.tedesoft.prestamosservice.domain.exception.DependenciaNoDisponibleException;
 
 import javax.imageio.ImageIO;
@@ -152,7 +153,9 @@ class PrestamoFotosRestTest {
         when(prestamoService.recibirConFoto(
                 eq(1L),
                 any(byte[].class),
-                eq("image/jpeg")
+                eq("image/jpeg"),
+                eq(false),
+                isNull()
         )).thenReturn(prestamo);
 
         mockMvc.perform(
@@ -172,7 +175,9 @@ class PrestamoFotosRestTest {
         verify(prestamoService).recibirConFoto(
                 eq(1L),
                 aryEq(contenido),
-                eq("image/jpeg")
+                eq("image/jpeg"),
+                eq(false),
+                isNull()
         );
 
         verify(prestamoService, never())
@@ -203,6 +208,63 @@ class PrestamoFotosRestTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(prestamoService);
+    }
+
+    @Test
+    void recibirConFoto_conDanio_pasaLaBanderaYLaObservacionAlServicio()
+            throws Exception {
+
+        byte[] contenido = crearImagen("jpg");
+        MockMultipartFile foto = new MockMultipartFile("foto", "devolucion.jpg", "image/jpeg", contenido);
+
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prestamo.recibir();
+        prestamo.registrarObservacionDevolucion("Pantalla rota");
+
+        when(prestamoService.recibirConFoto(
+                eq(1L), any(byte[].class), eq("image/jpeg"), eq(true), eq("Pantalla rota")))
+                .thenReturn(prestamo);
+
+        mockMvc.perform(
+                        multipart(RUTA + "/1/recibir")
+                                .file(foto)
+                                .param("danio", "true")
+                                .param("observacion", "Pantalla rota")
+                                .with(request -> {
+                                    request.setMethod("PATCH");
+                                    return request;
+                                })
+                                .accept(MediaType.APPLICATION_JSON)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("DEVUELTO"))
+                .andExpect(jsonPath("$.observacionDevolucion").value("Pantalla rota"));
+    }
+
+    @Test
+    void recibirConFoto_conDanioSinObservacion_debeResponder400ConElMensajeDelManejadorGlobal()
+            throws Exception {
+
+        MockMultipartFile foto = new MockMultipartFile("foto", "devolucion.jpg", "image/jpeg", crearImagen("jpg"));
+
+        when(prestamoService.recibirConFoto(
+                eq(1L), any(byte[].class), eq("image/jpeg"), eq(true), isNull()))
+                .thenThrow(new DatosInvalidosException("Si la unidad llegó con daño hay que escribir la observación"));
+
+        mockMvc.perform(
+                        multipart(RUTA + "/1/recibir")
+                                .file(foto)
+                                .param("danio", "true")
+                                .with(request -> {
+                                    request.setMethod("PATCH");
+                                    return request;
+                                })
+                                .accept(MediaType.APPLICATION_JSON)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensaje").value("Si la unidad llegó con daño hay que escribir la observación"));
     }
 
     @Test
@@ -321,7 +383,9 @@ class PrestamoFotosRestTest {
         when(prestamoService.recibirConFoto(
                 eq(1L),
                 any(byte[].class),
-                eq("image/jpeg")
+                eq("image/jpeg"),
+                eq(false),
+                isNull()
         )).thenThrow(
                 new DependenciaNoDisponibleException(
                         "El almacenamiento de fotografías no está disponible. Intenta más tarde."

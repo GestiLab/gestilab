@@ -179,6 +179,39 @@ describe('PrestamosAuxiliarService', () => {
     expect(ids(servicio.cerrados())).toEqual([3]);
   });
 
+  describe('RF-10: recibir con daño', () => {
+    it('con daño envía la bandera y la observación sin espacios de más', () => {
+      cargar();
+      servicio.recibir(3, foto, { conDanio: true, observacion: '  Pantalla rota ' });
+      const peticion = accion(3, 'recibir');
+      const cuerpo = peticion.request.body as FormData;
+      expect(cuerpo.get('danio')).toBe('true');
+      expect(cuerpo.get('observacion')).toBe('Pantalla rota');
+      peticion.flush({ ...prestamo(3, 'DEVUELTO'), observacionDevolucion: 'Pantalla rota' });
+
+      expect(ids(servicio.cerrados())).toEqual([3]);
+    });
+
+    it('con daño y sin observación no llama al servicio', () => {
+      cargar();
+      servicio.recibir(3, foto, { conDanio: true, observacion: '   ' });
+      http.expectNone((r) => r.method === 'PATCH');
+
+      expect(servicio.aviso(3)).toBe('Escribe la observación del daño antes de recibir.');
+      expect(ids(servicio.entregados())).toEqual([3]);
+    });
+
+    it('sin daño la observación es opcional y no se manda la bandera', () => {
+      cargar();
+      servicio.recibir(3, foto, { conDanio: false, observacion: 'Faltaba el cable' });
+      const peticion = accion(3, 'recibir');
+      const cuerpo = peticion.request.body as FormData;
+      expect(cuerpo.has('danio')).toBe(false);
+      expect(cuerpo.get('observacion')).toBe('Faltaba el cable');
+      peticion.flush(prestamo(3, 'DEVUELTO'));
+    });
+  });
+
   it('CA-4: sin foto no llama al servicio y explica el motivo', () => {
     cargar();
     servicio.entregar(2, null);

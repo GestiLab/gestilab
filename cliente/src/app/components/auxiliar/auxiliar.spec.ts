@@ -249,6 +249,72 @@ describe('Auxiliar (pantalla)', () => {
     expect(html().textContent).toContain('Elige una foto antes de recibir.');
   });
 
+  describe('RF-10: devolución con daño', () => {
+    const marcarDanio = async () => {
+      const casilla = tabla('recibir')!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      casilla.checked = true;
+      casilla.dispatchEvent(new Event('change'));
+      await pintar();
+    };
+    const escribir = async (observacion: string) => {
+      const area = tabla('recibir')!.querySelector<HTMLTextAreaElement>('textarea')!;
+      area.value = observacion;
+      area.dispatchEvent(new Event('input'));
+      await pintar();
+    };
+
+    it('la tarjeta de En préstamo ofrece marcar el daño y escribir la observación', async () => {
+      await abrir();
+      await ir('En préstamo');
+      expect(texto(tabla('recibir'))).toContain('Observación (opcional)');
+      await marcarDanio();
+      expect(texto(tabla('recibir'))).toContain('Observación (obligatoria)');
+    });
+
+    it('con daño y observación envía las dos con la foto', async () => {
+      await abrir();
+      await ir('En préstamo');
+      elegirFoto('recibir');
+      await marcarDanio();
+      await escribir('  Pantalla rota  ');
+      await pulsar('Recibir préstamo 3');
+      const peticion = http.expectOne(`${url}/3/recibir`);
+      const cuerpo = peticion.request.body as FormData;
+      expect(cuerpo.get('foto')).toEqual(foto);
+      expect(cuerpo.get('danio')).toBe('true');
+      expect(cuerpo.get('observacion')).toBe('Pantalla rota');
+      peticion.flush(prestamo(3, 'DEVUELTO'));
+    });
+
+    it('con daño y sin observación no llama al servicio y explica el motivo', async () => {
+      await abrir();
+      await ir('En préstamo');
+      elegirFoto('recibir');
+      await marcarDanio();
+      await pulsar('Recibir préstamo 3');
+      http.expectNone((r) => r.method === 'PATCH');
+      expect(html().textContent).toContain('Escribe la observación del daño antes de recibir.');
+    });
+
+    it('una devolución sin daño no manda la bandera', async () => {
+      await abrir();
+      await ir('En préstamo');
+      elegirFoto('recibir');
+      await pulsar('Recibir préstamo 3');
+      const peticion = http.expectOne(`${url}/3/recibir`);
+      expect((peticion.request.body as FormData).has('danio')).toBe(false);
+      peticion.flush(prestamo(3, 'DEVUELTO'));
+    });
+
+    it('la pestaña Devueltos muestra la observación que quedó escrita', async () => {
+      await abrir();
+      await ir('Devueltos');
+      lista('DEVUELTO').flush([{ ...prestamo(4, 'DEVUELTO'), observacionDevolucion: 'Pantalla rota' }]);
+      await pintar();
+      expect(texto(tarjetas('cerrados')[0])).toContain('Observación al recibir: Pantalla rota');
+    });
+  });
+
   it('CA-3: recibe con la foto elegida y el préstamo sale de la lista', async () => {
     await abrir();
     await ir('En préstamo');

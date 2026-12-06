@@ -116,17 +116,55 @@ class UnidadEventoEstadoTest {
         assertThat(unidad.getUltimoEventoEn()).isNull();
     }
 
-    @ParameterizedTest(name = "estado del evento {0}")
-    @EnumSource(value = EstadoUnidad.class, names = {"EN_REVISION", "FUERA_DE_SERVICIO"})
-    @DisplayName("un evento con un estado distinto de PRESTADA o DISPONIBLE no se admite")
-    void estadoNoAdmitido(EstadoUnidad estadoDelEvento) {
+    @Test
+    @DisplayName("un evento con FUERA_DE_SERVICIO no se admite: solo PRESTADA, DISPONIBLE y EN_REVISION")
+    void estadoNoAdmitido() {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
 
-        ResultadoEventoEstado resultado = unidad.aplicarEventoDeEstado(estadoDelEvento, T0);
+        ResultadoEventoEstado resultado = unidad.aplicarEventoDeEstado(EstadoUnidad.FUERA_DE_SERVICIO, T0);
 
         assertThat(resultado).isEqualTo(ResultadoEventoEstado.ESTADO_NO_ADMITIDO);
         assertThat(unidad.getEstado()).isEqualTo(EstadoUnidad.DISPONIBLE);
         assertThat(unidad.getUltimoEventoEn()).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-10: una unidad prestada pasa a en revisión cuando la devolución trae daño")
+    void prestadaPasaAEnRevision() {
+        Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
+        unidad.aplicarEventoDeEstado(EstadoUnidad.PRESTADA, T0);
+
+        ResultadoEventoEstado resultado = unidad.aplicarEventoDeEstado(EstadoUnidad.EN_REVISION, T1);
+
+        assertThat(resultado).isEqualTo(ResultadoEventoEstado.APLICADO);
+        assertThat(unidad.getEstado()).isEqualTo(EstadoUnidad.EN_REVISION);
+        assertThat(unidad.getUltimoEventoEn()).isEqualTo(T1);
+        assertThat(unidad.sePuedePrestar()).isFalse();
+    }
+
+    @Test
+    @DisplayName("RF-10: una unidad que nadie tenía prestada no pasa a revisión por un evento")
+    void disponibleNoPasaAEnRevision() {
+        Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
+
+        ResultadoEventoEstado resultado = unidad.aplicarEventoDeEstado(EstadoUnidad.EN_REVISION, T0);
+
+        assertThat(resultado).isEqualTo(ResultadoEventoEstado.NO_APLICABLE);
+        assertThat(unidad.getEstado()).isEqualTo(EstadoUnidad.DISPONIBLE);
+        assertThat(unidad.getUltimoEventoEn()).isNull();
+    }
+
+    @Test
+    @DisplayName("RF-10: el evento de revisión entregado dos veces no cambia nada la segunda vez")
+    void enRevisionRepetido() {
+        Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
+        unidad.aplicarEventoDeEstado(EstadoUnidad.PRESTADA, T0);
+        unidad.aplicarEventoDeEstado(EstadoUnidad.EN_REVISION, T1);
+
+        ResultadoEventoEstado resultado = unidad.aplicarEventoDeEstado(EstadoUnidad.EN_REVISION, T1);
+
+        assertThat(resultado).isEqualTo(ResultadoEventoEstado.SIN_CAMBIO);
+        assertThat(unidad.getEstado()).isEqualTo(EstadoUnidad.EN_REVISION);
     }
 
     @Test

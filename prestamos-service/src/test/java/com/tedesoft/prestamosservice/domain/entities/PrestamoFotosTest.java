@@ -85,4 +85,52 @@ class PrestamoFotosTest {
                 prestamo.getFotoEntregaClave()
         );
     }
+
+    @Test
+    void debeGuardarLaObservacionDeLaDevolucionSinEspaciosDeMas() {
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prestamo.recibir();
+
+        prestamo.registrarObservacionDevolucion("  Falta la tapa  ");
+
+        assertEquals("Falta la tapa", prestamo.getObservacionDevolucion());
+    }
+
+    @Test
+    void unaObservacionEnBlancoEquivaleANoEscribirNada() {
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prestamo.recibir();
+
+        prestamo.registrarObservacionDevolucion("   ");
+
+        assertNull(prestamo.getObservacionDevolucion());
+    }
+
+    @Test
+    void noDebeGuardarLaObservacionSiElPrestamoNoEstaDevuelto() {
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> prestamo.registrarObservacionDevolucion("Pantalla rota")
+        );
+    }
+
+    @Test
+    void noDebeGuardarUnaObservacionDeMasDe500Caracteres() {
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prestamo.recibir();
+
+        String larga = "x".repeat(Prestamo.MAXIMO_OBSERVACION_DEVOLUCION + 1);
+
+        assertThrows(
+                com.tedesoft.prestamosservice.domain.exception.ReglaNegocioException.class,
+                () -> prestamo.registrarObservacionDevolucion(larga)
+        );
+        assertNull(prestamo.getObservacionDevolucion());
+    }
 }

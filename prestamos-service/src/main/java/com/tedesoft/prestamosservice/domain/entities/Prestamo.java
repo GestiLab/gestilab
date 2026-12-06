@@ -71,6 +71,13 @@ public class Prestamo {
     @Column(name = "foto_devolucion_clave", length = 255)
     private String fotoDevolucionClave;
 
+    /** Máximo de caracteres de la observación escrita al recibir la unidad (RF-10). */
+    public static final int MAXIMO_OBSERVACION_DEVOLUCION = 500;
+
+    /** Lo que el auxiliar escribió al recibir la unidad, por ejemplo el daño que vio (RF-10); null si no escribió nada. */
+    @Column(name = "observacion_devolucion", length = MAXIMO_OBSERVACION_DEVOLUCION)
+    private String observacionDevolucion;
+
     // ==========================================
     // CONSTRUCTOR
     // ==========================================
@@ -242,6 +249,36 @@ public class Prestamo {
         }
 
         this.estado = EstadoPrestamo.DEVUELTO;
+    }
+
+    // ==========================================
+    // OBSERVACION DE LA DEVOLUCION (RF-10)
+    // ==========================================
+
+    /** Guarda la observación sin espacios de más; en blanco equivale a no haber escrito nada. */
+    public void registrarObservacionDevolucion(String observacion) {
+
+        if (this.estado != EstadoPrestamo.DEVUELTO) {
+
+            throw new IllegalStateException(
+                    "Solo se puede registrar la observación de un préstamo devuelto");
+        }
+
+        if (observacion == null || observacion.isBlank()) {
+
+            this.observacionDevolucion = null;
+            return;
+        }
+
+        String limpia = observacion.strip();
+
+        if (limpia.length() > MAXIMO_OBSERVACION_DEVOLUCION) {
+
+            throw new ReglaNegocioException(
+                    "La observación no puede superar " + MAXIMO_OBSERVACION_DEVOLUCION + " caracteres");
+        }
+
+        this.observacionDevolucion = limpia;
     }
 
     // ==========================================

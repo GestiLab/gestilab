@@ -4,6 +4,7 @@ package com.tedesoft.prestamosservice.domain.services;
 import com.tedesoft.prestamosservice.domain.clients.IInventarioClient;
 import com.tedesoft.prestamosservice.domain.entities.EstadoPrestamo;
 import com.tedesoft.prestamosservice.domain.entities.Prestamo;
+import com.tedesoft.prestamosservice.domain.exception.DatosInvalidosException;
 import com.tedesoft.prestamosservice.domain.exception.DependenciaNoDisponibleException;
 import com.tedesoft.prestamosservice.domain.exception.RecursoNoEncontradoException;
 import com.tedesoft.prestamosservice.domain.exception.ReglaNegocioException;
@@ -205,14 +206,39 @@ public class PrestamoServiceImpl implements IPrestamoService {
             byte[] contenido,
             String tipoMime) {
 
+        return recibirConFoto(prestamoId, contenido, tipoMime, false, null);
+    }
+
+    @Override
+    @Transactional
+    public Prestamo recibirConFoto(
+            Long prestamoId,
+            byte[] contenido,
+            String tipoMime,
+            boolean conDanio,
+            String observacion) {
+
         String mimeValidado = ValidadorFotos.validar(contenido, tipoMime);
+
+        // La observación del daño se exige antes de tocar el préstamo y antes de subir nada a S3 (400).
+        if (conDanio && (observacion == null || observacion.isBlank())) {
+            throw new DatosInvalidosException(
+                    "Si la unidad llegó con daño hay que escribir la observación");
+        }
+        if (observacion != null && observacion.strip().length() > Prestamo.MAXIMO_OBSERVACION_DEVOLUCION) {
+            throw new DatosInvalidosException(
+                    "La observación no puede superar " + Prestamo.MAXIMO_OBSERVACION_DEVOLUCION + " caracteres");
+        }
 
         Prestamo prestamo = buscarParaCambiarDeEstado(prestamoId);
         prestamo.recibir();
 
         prestamo.registrarFotoDevolucion(subirFoto(contenido, mimeValidado));
+        prestamo.registrarObservacionDevolucion(observacion);
 
-        return guardarYAvisarAInventario(prestamo, EstadoUnidad.DISPONIBLE);
+        // RF-10: con daño la unidad no vuelve al catálogo hasta que una persona la revise.
+        return guardarYAvisarAInventario(prestamo,
+                conDanio ? EstadoUnidad.EN_REVISION : EstadoUnidad.DISPONIBLE);
     }
 
     /** Busca el préstamo bloqueando su fila: dos cambios de estado simultáneos no se pisan. */

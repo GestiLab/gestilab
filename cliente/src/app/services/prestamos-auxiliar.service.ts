@@ -2,7 +2,7 @@ import { Injectable, WritableSignal, computed, inject, signal } from '@angular/c
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, catchError, finalize, forkJoin, from, map } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ETIQUETA_ESTADO_PRESTAMO, EstadoPrestamo, FotoDescargada, Prestamo } from '../models/prestamo';
+import { DatosDevolucion, ETIQUETA_ESTADO_PRESTAMO, EstadoPrestamo, FotoDescargada, Prestamo } from '../models/prestamo';
 
 const SIN_FOTO: FotoDescargada = { cargando: false, url: null, error: null };
 
@@ -108,8 +108,17 @@ export class PrestamosAuxiliarService {
     this.actuarConFoto(id, 'entregar', foto);
   }
 
-  recibir(id: number, foto: File | null): void {
-    this.actuarConFoto(id, 'recibir', foto);
+  // RF-10: con daño, la unidad queda en revisión y el servicio exige la observación (aquí solo se avisa antes de enviar).
+  recibir(id: number, foto: File | null, devolucion: DatosDevolucion = { conDanio: false, observacion: '' }): void {
+    const observacion = devolucion.observacion.trim();
+    if (devolucion.conDanio && !observacion) {
+      this.avisar(id, 'Escribe la observación del daño antes de recibir.');   // no se llama al servicio
+      return;
+    }
+    this.actuarConFoto(id, 'recibir', foto, (cuerpo) => {
+      if (devolucion.conDanio) cuerpo.append('danio', 'true');
+      if (observacion) cuerpo.append('observacion', observacion);
+    });
   }
 
   enProceso(id: number): boolean {
@@ -171,7 +180,9 @@ export class PrestamosAuxiliarService {
     return [...new Map(prestamos.map((prestamo) => [prestamo.id, prestamo])).values()];
   }
 
-  private actuarConFoto(id: number, accion: 'entregar' | 'recibir', foto: File | null): void {
+  private actuarConFoto(
+    id: number, accion: 'entregar' | 'recibir', foto: File | null, completar?: (cuerpo: FormData) => void,
+  ): void {
     if (!foto) {
       this.avisar(id, `Elige una foto antes de ${accion}.`);   // CA-4: no se llama al servicio
       return;
@@ -179,6 +190,7 @@ export class PrestamosAuxiliarService {
     // Sin Content-Type a mano: el navegador lo pone con el separador (boundary) del multipart.
     const cuerpo = new FormData();
     cuerpo.append('foto', foto);
+    completar?.(cuerpo);
     this.actuar(id, accion, cuerpo);
   }
 

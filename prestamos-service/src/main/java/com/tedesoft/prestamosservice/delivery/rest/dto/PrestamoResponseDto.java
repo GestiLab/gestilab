@@ -14,7 +14,8 @@ public record PrestamoResponseDto(
         EstadoPrestamo estado,
         int duracionAplicadaDias,
         LocalDate fechaSolicitud,
-        LocalDate fechaDevolucionPrevista
+        LocalDate fechaDevolucionPrevista,
+        String observacionDevolucion
 ) {
 
     public static PrestamoResponseDto desde(Prestamo prestamo) {
@@ -26,6 +27,7 @@ public record PrestamoResponseDto(
                 prestamo.getEstado(),
                 prestamo.getDuracionAplicadaDias(),
                 prestamo.getFechaSolicitud(),
-                prestamo.getFechaPrevista());
+                prestamo.getFechaPrevista(),
+                prestamo.getObservacionDevolucion());
     }
 }

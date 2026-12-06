@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, OnDestroy, OnInit, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { PrestamosAuxiliarService } from '../../services/prestamos-auxiliar.service';
 import { EtiquetaPrestamo } from '../etiqueta-prestamo/etiqueta-prestamo';
+import { MAXIMO_OBSERVACION } from '../../models/prestamo';
 import { formatearFecha } from '../../utils/formato';
 import { Icono } from '../icono/icono';
 
@@ -46,6 +47,13 @@ interface Vista { nombre: string; url: string | null; }
     .seleccion .mini { width: 2.75rem; height: 2.75rem; flex: none; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--c-linea); }
     .seleccion .nombre-archivo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; min-width: 0; }
     .seleccion .sin-foto { color: var(--c-tinta-suave); }
+    .devolucion { flex: 1 1 100%; display: grid; gap: var(--s-3); min-width: 0; }
+    .devolucion .casilla { display: flex; align-items: center; gap: var(--s-2); font-weight: 600; }
+    .devolucion .casilla input { width: auto; min-height: 0; margin: 0; }
+    .devolucion textarea { width: 100%; resize: vertical; }
+    .observacion { margin: 0; font-size: var(--t-sm); overflow-wrap: anywhere; }
+    .observacion dt { display: inline; color: var(--c-tinta-suave); }
+    .observacion dd { display: inline; margin: 0; font-weight: 650; }
     .prestamo .aviso, .fotos .aviso { margin: 0; overflow-wrap: anywhere; }
 
     .fotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--s-3); }
@@ -159,6 +167,9 @@ interface Vista { nombre: string; url: string | null; }
                         <div><dt>Solicitado el</dt><dd><time [attr.datetime]="prestamo.fechaSolicitud">{{ formatearFecha(prestamo.fechaSolicitud) }}</time></dd></div>
                         <div><dt>Devolución prevista el</dt><dd><time [attr.datetime]="prestamo.fechaDevolucionPrevista">{{ formatearFecha(prestamo.fechaDevolucionPrevista) }}</time></dd></div>
                       </dl>
+                      @if (prestamo.observacionDevolucion) {
+                        <dl class="observacion"><dt>Observación al recibir: </dt><dd>{{ prestamo.observacionDevolucion }}</dd></dl>
+                      }
                       <div class="acciones">
                         <button type="button"
                                 [attr.aria-expanded]="servicio.abierto() === prestamo.id"
@@ -225,6 +236,26 @@ interface Vista { nombre: string; url: string | null; }
                             }
                           </div>
                         </div>
+                        @if (pestanaActiva().accion === 'recibir') {
+                          <div class="devolucion">
+                            <label class="casilla">
+                              <input type="checkbox"
+                                     [checked]="hayDanio(prestamo.id)"
+                                     [disabled]="servicio.enProceso(prestamo.id)"
+                                     (change)="alMarcarDanio(prestamo.id, $event)" />
+                              Llegó con daño: queda en revisión
+                            </label>
+                            <label>
+                              Observación {{ hayDanio(prestamo.id) ? '(obligatoria)' : '(opcional)' }}
+                              <textarea rows="2"
+                                        [attr.maxlength]="maximoObservacion"
+                                        [attr.aria-label]="'Observación de la devolución del préstamo ' + prestamo.id"
+                                        [value]="observacionDe(prestamo.id)"
+                                        [disabled]="servicio.enProceso(prestamo.id)"
+                                        (input)="alEscribirObservacion(prestamo.id, $event)"></textarea>
+                            </label>
+                          </div>
+                        }
                       }
                       <button type="button"
                               class="principal"
@@ -308,6 +339,11 @@ export class Auxiliar implements OnInit, OnDestroy {
 
   // Fotos elegidas, para mostrar su nombre y miniatura. La clave lleva la acción, igual que `elegidas`.
   private readonly vistas = signal<Readonly<Record<string, Vista>>>({});
+
+  // RF-10: lo que el auxiliar escribe al recibir cada préstamo (daño y observación), por id de préstamo.
+  private readonly danios = signal<Readonly<Record<number, boolean>>>({});
+  private readonly observaciones = signal<Readonly<Record<number, string>>>({});
+  protected readonly maximoObservacion = MAXIMO_OBSERVACION;
 
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
@@ -407,13 +443,31 @@ export class Auxiliar implements OnInit, OnDestroy {
     this.vistas.update(({ [clave]: _, ...resto }) => resto);
   }
 
+  protected hayDanio(id: number): boolean {
+    return this.danios()[id] ?? false;
+  }
+
+  protected observacionDe(id: number): string {
+    return this.observaciones()[id] ?? '';
+  }
+
+  protected alMarcarDanio(id: number, evento: Event): void {
+    this.danios.update((actuales) => ({ ...actuales, [id]: (evento.target as HTMLInputElement).checked }));
+    this.servicio.quitarAviso(id);
+  }
+
+  protected alEscribirObservacion(id: number, evento: Event): void {
+    this.observaciones.update((actuales) => ({ ...actuales, [id]: (evento.target as HTMLTextAreaElement).value }));
+    this.servicio.quitarAviso(id);
+  }
+
   protected actuar(accion: Accion, id: number): void {
     const foto = this.elegidas.get(`${accion}-${id}`) ?? null;
     switch (accion) {
       case 'autorizar': return this.servicio.autorizar(id);
       case 'rechazar':  return this.servicio.rechazar(id);
       case 'entregar':  return this.servicio.entregar(id, foto);
-      case 'recibir':   return this.servicio.recibir(id, foto);
+      case 'recibir':   return this.servicio.recibir(id, foto, { conDanio: this.hayDanio(id), observacion: this.observacionDe(id) });
     }
   }
 

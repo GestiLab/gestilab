@@ -190,16 +190,21 @@ public class PrestamoRestController {
                 prestamoService.entregarConFoto(id, leerFotografia(foto), foto.getContentType())));
     }
 
-    /** Registra la devolución (ENTREGADO a DEVUELTO), también con fotografía obligatoria. */
+    /**
+     * Registra la devolución (ENTREGADO a DEVUELTO), también con fotografía obligatoria. RF-10: con {@code danio=true}
+     * la unidad queda en revisión y {@code observacion} es obligatoria; sin daño, la observación es opcional.
+     */
     @PatchMapping("/{id}/recibir")
     public ResponseEntity<PrestamoResponseDto> recibir(
             @PathVariable Long id,
-            @RequestParam(name = "foto", required = false) MultipartFile foto) {
+            @RequestParam(name = "foto", required = false) MultipartFile foto,
+            @RequestParam(name = "danio", defaultValue = "false") boolean danio,
+            @RequestParam(name = "observacion", required = false) String observacion) {
 
         exigirFotografia(foto);
 
         return ResponseEntity.ok(PrestamoResponseDto.desde(
-                prestamoService.recibirConFoto(id, leerFotografia(foto), foto.getContentType())));
+                prestamoService.recibirConFoto(id, leerFotografia(foto), foto.getContentType(), danio, observacion)));
     }
 
     /**

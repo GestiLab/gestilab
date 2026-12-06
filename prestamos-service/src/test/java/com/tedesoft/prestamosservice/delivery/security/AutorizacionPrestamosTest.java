@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -361,7 +362,7 @@ class AutorizacionPrestamosTest {
         // Entregar y recibir aceptan la operación: así la respuesta del auxiliar es la de una petición válida
         Prestamo prestamo = prestamo(1L, TokensDePrueba.SUJETO_USUARIO);
         when(prestamoService.entregarConFoto(eq(1L), any(byte[].class), eq("image/png"))).thenReturn(prestamo);
-        when(prestamoService.recibirConFoto(eq(1L), any(byte[].class), eq("image/png"))).thenReturn(prestamo);
+        when(prestamoService.recibirConFoto(eq(1L), any(byte[].class), eq("image/png"), eq(false), isNull())).thenReturn(prestamo);
 
         String solicitar = "POST " + BASE;
         String verUno = "GET " + BASE + "/1";

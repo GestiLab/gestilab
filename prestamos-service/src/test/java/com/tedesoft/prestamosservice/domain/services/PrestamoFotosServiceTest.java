@@ -6,6 +6,7 @@ import com.tedesoft.prestamosservice.domain.clients.IEventoUnidadPendiente;
 import com.tedesoft.prestamosservice.domain.clients.IInventarioClient;
 import com.tedesoft.prestamosservice.domain.entities.EstadoPrestamo;
 import com.tedesoft.prestamosservice.domain.entities.Prestamo;
+import com.tedesoft.prestamosservice.domain.exception.DatosInvalidosException;
 import com.tedesoft.prestamosservice.domain.exception.FotoInvalidaException;
 import com.tedesoft.prestamosservice.domain.exception.RecursoNoEncontradoException;
 import com.tedesoft.prestamosservice.domain.repositories.IPrestamoDao;
@@ -193,6 +194,82 @@ class PrestamoFotosServiceTest {
                 eq("DISPONIBLE"),
                 any(OffsetDateTime.class)
         );
+    }
+
+    @Test
+    void recibirConFoto_conDanio_dejaLaUnidadEnRevisionYGuardaLaObservacion() {
+
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prepararPrestamo(prestamo);
+        when(almacenamientoFotos.guardar(any(byte[].class), eq("image/png")))
+                .thenReturn("prestamos/fotos/devolucion-1");
+
+        Prestamo resultado = servicio.recibirConFoto(
+                1L, imagenValida, "image/png", true, "  Pantalla rota en una esquina  ");
+
+        assertEquals(EstadoPrestamo.DEVUELTO, resultado.getEstado());
+        assertEquals("Pantalla rota en una esquina", resultado.getObservacionDevolucion());
+        verify(eventosPendientes).guardar(eq(14L), eq("EN_REVISION"), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void recibirConFoto_sinDanio_conObservacion_dejaLaUnidadDisponibleYGuardaLaObservacion() {
+
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prepararPrestamo(prestamo);
+        when(almacenamientoFotos.guardar(any(byte[].class), eq("image/png")))
+                .thenReturn("prestamos/fotos/devolucion-1");
+
+        Prestamo resultado = servicio.recibirConFoto(
+                1L, imagenValida, "image/png", false, "Faltaba el cable");
+
+        assertEquals("Faltaba el cable", resultado.getObservacionDevolucion());
+        verify(eventosPendientes).guardar(eq(14L), eq("DISPONIBLE"), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void recibirConFoto_sinObservacion_noGuardaNada() {
+
+        Prestamo prestamo = crearPrestamo();
+        prestamo.entregar();
+        prepararPrestamo(prestamo);
+        when(almacenamientoFotos.guardar(any(byte[].class), eq("image/png")))
+                .thenReturn("prestamos/fotos/devolucion-1");
+
+        Prestamo resultado = servicio.recibirConFoto(1L, imagenValida, "image/png", false, "   ");
+
+        assertNull(resultado.getObservacionDevolucion());
+    }
+
+    @Test
+    void recibirConFoto_conDanioSinObservacion_seRechazaAntesDeSubirLaFoto() {
+
+        for (String observacion : new String[] {null, "", "   "}) {
+            DatosInvalidosException ex = assertThrows(
+                    DatosInvalidosException.class,
+                    () -> servicio.recibirConFoto(1L, imagenValida, "image/png", true, observacion));
+
+            assertTrue(ex.getMessage().contains("observación"));
+        }
+
+        verifyNoInteractions(almacenamientoFotos);
+        verify(prestamoDao, never()).save(any());
+        verifyNoInteractions(eventosPendientes);
+    }
+
+    @Test
+    void recibirConFoto_observacionDeMasDe500Caracteres_seRechazaAntesDeSubirLaFoto() {
+
+        String larga = "x".repeat(Prestamo.MAXIMO_OBSERVACION_DEVOLUCION + 1);
+
+        assertThrows(
+                DatosInvalidosException.class,
+                () -> servicio.recibirConFoto(1L, imagenValida, "image/png", false, larga));
+
+        verifyNoInteractions(almacenamientoFotos);
+        verify(prestamoDao, never()).save(any());
     }
 
     @Test

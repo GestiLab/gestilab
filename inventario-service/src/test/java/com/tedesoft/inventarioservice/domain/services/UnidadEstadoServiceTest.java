@@ -146,10 +146,22 @@ class UnidadEstadoServiceTest {
         Unidad unidad = unidad(EstadoUnidad.DISPONIBLE);
         when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
 
-        ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.EN_REVISION, T0);
+        ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.FUERA_DE_SERVICIO, T0);
 
         assertThat(resultado).isEqualTo(ResultadoEventoEstado.ESTADO_NO_ADMITIDO);
         assertThat(unidad.getEstado()).isEqualTo(EstadoUnidad.DISPONIBLE);
-        assertThat(hayAdvertenciaCon("EN_REVISION")).isTrue();
+        assertThat(hayAdvertenciaCon("FUERA_DE_SERVICIO")).isTrue();
+    }
+
+    @Test
+    @DisplayName("RF-10: el evento de una devolución con daño deja la unidad prestada en revisión")
+    void devolucionConDanioDejaLaUnidadEnRevision() {
+        Unidad unidad = unidad(EstadoUnidad.PRESTADA);
+        when(unidadRepository.buscarParaActualizar(14L)).thenReturn(Optional.of(unidad));
+
+        ResultadoEventoEstado resultado = service.aplicarCambioDeEstado(14L, EstadoUnidad.EN_REVISION, T0);
+
+        assertThat(resultado).isEqualTo(ResultadoEventoEstado.APLICADO);
+        assertThat(unidad.getEstado()).isEqualTo(EstadoUnidad.EN_REVISION);
     }
 }

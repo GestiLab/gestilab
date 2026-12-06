@@ -109,6 +109,19 @@ public interface IPrestamoService {
     );
 
     /**
+     * Recibe una unidad con foto y, opcionalmente, una observación (RF-10). Con {@code conDanio} la unidad queda
+     * {@code EN_REVISION} en vez de {@code DISPONIBLE} y la observación es obligatoria: sin ella el auxiliar no
+     * dejaría dicho qué daño vio. Sin daño la observación es opcional.
+     */
+    Prestamo recibirConFoto(
+            Long prestamoId,
+            byte[] contenido,
+            String tipoMime,
+            boolean conDanio,
+            String observacion
+    );
+
+    /**
      * Fotografía tomada al entregar la unidad (SCRUM-22, CA-3).
      *
      * @throws com.tedesoft.prestamosservice.domain.exception.RecursoNoEncontradoException si el préstamo no
