@@ -1,6 +1,4 @@
-# GestiLab en Kubernetes (SCRUM-41, parte 1 de 2): infraestructura y los dos servicios tal como están en main.
-# Se aplica con ./k8s/desplegar.sh, que crea el clúster kind, construye las imágenes y ejecuta
-# `kubectl apply -k k8s/`. Ver k8s/README.md.
+# GestiLab en Kubernetes (SCRUM-42, parte 2 de 2): seguridad, evento, CORS y proxy público (proxy.yaml).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -14,15 +12,17 @@ resources:
   - seaweedfs.yaml
   - inventario-service.yaml
   - prestamos-service.yaml
+  - proxy.yaml
 
-# El ConfigMap keycloak-realm no se genera aquí: kustomize no lee archivos fuera de k8s/ y el realm vive en
-# keycloak/gestilab-realm.json (una sola fuente). Lo crea desplegar.sh desde ese archivo.
-
-# Configuración de cada servicio (sin secretos). Las variables son las que ya leen los application.properties.
 configMapGenerator:
   - name: inventario-config
     literals:
       - DB_URL=jdbc:postgresql://postgres-inventario:5432/inventario_db
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/gestilab
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/gestilab/protocol/openid-connect/certs
+      - GESTILAB_CORS_ORIGINS=http://localhost:4200,https://gestilab-tedesoft3.pages.dev
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75
   - name: prestamos-config
     literals:
@@ -30,6 +30,9 @@ configMapGenerator:
       - INVENTARIO_URL=http://inventario-service:8080/api/v1/inventario-service
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
+      - KEYCLOAK_ISSUER_URI=http://localhost:8180/realms/gestilab
+      - KEYCLOAK_JWK_SET_URI=http://keycloak:8080/realms/gestilab/protocol/openid-connect/certs
+      - GESTILAB_CORS_ORIGINS=http://localhost:4200,https://gestilab-tedesoft3.pages.dev
       - FOTOS_S3_HABILITADO=true
       - FOTOS_S3_BUCKET=gestilab-fotos
       - FOTOS_S3_ENDPOINT=http://seaweedfs:8333

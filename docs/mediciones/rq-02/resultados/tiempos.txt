@@ -1,0 +1,2 @@
+inventario-service: 23 s de reloj de pared (Maven informa 22.345 s; límite 60 s)
+prestamos-service: 34 s de reloj de pared (Maven informa 33.231 s; límite 60 s)

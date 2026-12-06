@@ -1,0 +1,11 @@
+Regla: prestamos-service/src/main/java/com/tedesoft/prestamosservice/domain/models/PrestamoRetrasado.java
+Cambio: '.isBefore(hoy)' por '.isAfter(hoy)' (en una copia; el repositorio no se toca)
+Pruebas que fallan: 7
+    PrestamoRetrasadoTest.reglaRetraso_entregadoVencido_estaRetrasado
+    PrestamoRetrasadoTest.reglaRetraso_entregadoVigente_noEstaRetrasado
+    RetrasosIntegracionTest.listar_debeDevolverSoloLosVencidosConSusDias
+    RetrasosServiceTest.orden_masAtrasadoPrimeroYDesempatePorId
+    RetrasosServiceTest.reglaRetraso_debeCalcularLosDiasDeRetraso
+    RetrasosServiceTest.reglaRetraso_debeListarExactamenteLosVencidos
+    RetrasosServiceTest.relojInyectado_conOtroReloj_debeCambiarLosDias
+VEREDICTO_REGLA=DETECTADA
