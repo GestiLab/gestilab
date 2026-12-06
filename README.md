@@ -367,7 +367,7 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 |---|---|---|
 | RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | **Provisional** ([resultados](docs/mediciones/rq-01/resultados/resumen.md), etiqueta `rq01-base-provisional`, commit `5991a0e`): 0 archivos modificados en `prestamos-service`, 0 archivos de código en `inventario-service`, 0 registros de datos nuevos, tipo operativo en 0,0 min y préstamo de 5 días con autorización correcto. Falta la corrida oficial sobre la etiqueta del `main` de entrega. |
 | RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | [Cumple las cinco mediciones](docs/mediciones/rq-02/README.md#tabla-final) (corrida del 6 de diciembre de 2026 sobre `main`, commit `a05b65d`): cobertura del dominio de 100,0 % en `inventario-service` y 94,5 % en `prestamos-service`, conjunto completo en 23 s y 34 s, 0 llamadas al reloj del sistema, resultado idéntico con la fecha adelantada un año y regla del retraso invertida detectada por 7 pruebas. Más detalle en el [resumen de cobertura](docs/cobertura/resumen.md). |
-| RQ-03 Seguridad | [Medir RQ-03](docs/mediciones/rq-03/README.md) | [Cumple los seis criterios](docs/mediciones/rq-03/resultados/informe.md): 11 de 11 rutas del auxiliar con 403, 16 de 16 filas de la matriz y 17 de 17 peticiones sin token válido con 401. |
+| RQ-03 Seguridad | [Medir RQ-03](docs/mediciones/rq-03/README.md) | [Cumple los seis criterios y las cuatro pruebas complementarias](docs/mediciones/rq-03/resultados/informe.md) (corrida con `docker compose`): 11 de 11 rutas del auxiliar con 403, 16 de 16 filas de la matriz y 19 de 19 peticiones sin token válido con 401. La misma medición contra el clúster de Kubernetes también cumple los diez puntos: [informe](docs/mediciones/rq-03/resultados-k8s/informe.md). |
 
 ### Despliegue
 
@@ -393,9 +393,11 @@ Limitaciones actuales del alojamiento:
 
 - Responde solo mientras ese equipo está encendido y con el `port-forward` activo; tras un
   reinicio hay que volver a levantar el clúster, el `port-forward` y el túnel.
-- La configuración del proxy, del realm público y del túnel aún no está en el repositorio:
-  se versionará con [SCRUM-42](https://correounivalle-team-r96sqd9l.atlassian.net/browse/SCRUM-42).
-  Hasta entonces este despliegue no es reproducible solo con el repositorio.
+- El proxy (`k8s/proxy.yaml`), el realm (`keycloak/gestilab-realm.json`) y los pasos del túnel ya están en el
+  repositorio ([Acceso externo](k8s/README.md#acceso-externo), SCRUM-42). Lo que no se versiona es el túnel en
+  sí, que el equipo levanta a mano con su propia URL pública. Si se vuelve a desplegar sin `URL_PUBLICA`, los
+  servicios vuelven a esperar el emisor local (`http://localhost:8180`) y el inicio de sesión público deja de
+  funcionar hasta repetir el paso 2 de esa guía.
 - Un clúster en la nube queda fuera del alcance del proyecto.
 
 ## Equipo
