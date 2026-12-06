@@ -1,0 +1,2 @@
+inventario-service: cobertura de instrucciones del dominio = 100.0 % (mínimo 70 %) | Tests run: 304, Failures: 0, Errors: 0, Skipped: 0 | verify código 0
+prestamos-service: cobertura de instrucciones del dominio = 94.5 % (mínimo 70 %) | Tests run: 352, Failures: 0, Errors: 0, Skipped: 2 | verify código 0

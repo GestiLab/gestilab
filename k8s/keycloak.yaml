@@ -48,6 +48,8 @@ spec:
                   key: KEYCLOAK_ADMIN_PASSWORD
             - name: KC_HEALTH_ENABLED
               value: "true"
+            - name: KC_PROXY_HEADERS
+              value: "xforwarded"
           startupProbe:
             httpGet:
               path: /health/ready
@@ -69,7 +71,20 @@ spec:
             - name: realm
               mountPath: /opt/keycloak/data/import
               readOnly: true
+            - name: tema
+              mountPath: /opt/keycloak/themes/gestilab/login
+              readOnly: true
       volumes:
         - name: realm
           configMap:
             name: keycloak-realm
+        # Tema de inicio de sesión (keycloak/temas/gestilab): cada clave del ConfigMap va a su carpeta
+        - name: tema
+          configMap:
+            name: keycloak-tema
+            items:
+              - { key: theme.properties, path: theme.properties }
+              - { key: messages_es.properties, path: messages/messages_es.properties }
+              - { key: messages_en.properties, path: messages/messages_en.properties }
+              - { key: gestilab.css, path: resources/css/gestilab.css }
+              - { key: logo.svg, path: resources/img/logo.svg }

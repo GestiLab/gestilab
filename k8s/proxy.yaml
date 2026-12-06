@@ -1,0 +1,98 @@
+# Proxy público (SCRUM-42): un solo punto de entrada para el cliente publicado. Publica únicamente las dos API
+# y el realm gestilab de Keycloak, bajo el mismo host:
+#   /api/v1/inventario-service/...  -> inventario-service
+#   /api/v1/prestamos-service/...   -> prestamos-service
+#   /realms/gestilab/... y /resources/... -> keycloak (login y descubrimiento)
+# Todo lo demás responde 404: la consola de administración de Keycloak (/admin), el realm master, las bases,
+# RabbitMQ y SeaweedFS no se alcanzan desde fuera. Se expone con `port-forward` + un túnel HTTPS (k8s/README.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxy-publico-config
+data:
+  nginx.conf: |
+    worker_processes 1;
+    pid /tmp/nginx.pid;
+    events { worker_connections 256; }
+    http {
+      # El túnel HTTPS pone X-Forwarded-Proto; si no viene, se usa el esquema de la conexión
+      map $http_x_forwarded_proto $esquema { default $http_x_forwarded_proto; "" $scheme; }
+      # Fotos: prestamos-service acepta hasta 6 MB por petición
+      client_max_body_size 6m;
+      access_log /dev/stdout;
+      error_log /dev/stderr warn;
+
+      server {
+        listen 8000;
+
+        # Keycloak arma el emisor (iss) del token con estas cabeceras (KC_PROXY_HEADERS=xforwarded)
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $esquema;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 30s;
+
+        location = /proxy-salud { default_type text/plain; return 200 "ok"; }
+
+        location /api/v1/inventario-service/ { proxy_pass http://inventario-service:8080; }
+        location /api/v1/prestamos-service/  { proxy_pass http://prestamos-service:8090; }
+
+        location /realms/gestilab/ { proxy_pass http://keycloak:8080; }
+        location /resources/       { proxy_pass http://keycloak:8080; }
+
+        location / { return 404; }
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxy-publico
+spec:
+  selector:
+    app: proxy-publico
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxy-publico
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: proxy-publico
+  template:
+    metadata:
+      labels:
+        app: proxy-publico
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          args: ["nginx", "-c", "/etc/gestilab/nginx.conf", "-g", "daemon off;"]
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /proxy-salud
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/gestilab
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: proxy-publico-config

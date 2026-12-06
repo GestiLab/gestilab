@@ -49,6 +49,9 @@ SUCIO=$(git -C "$RAIZ" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     echo "fecha         : $(date '+%Y-%m-%d %H:%M:%S %Z')"
     echo "java          : $(java -version 2>&1 | head -1)"
     echo "maven         : $(mvn -v 2>&1 | head -1)"
+    echo "sistema       : $(uname -srm)"
+    echo "núcleos       : $(getconf _NPROCESSORS_ONLN 2>/dev/null || echo n/d)"
+    echo "docker        : $(docker info --format '{{.NCPU}} CPU, {{.MemTotal}} bytes de memoria, servidor {{.ServerVersion}}' 2>/dev/null || echo n/d)"
 } > "$SALIDA/entorno.txt"
 
 segundos_maven() { grep -a "Total time:" "$1" | tail -1 | sed -E 's/.*Total time:[[:space:]]+([0-9.:]+)( min| s).*/\1\2/'; }
