@@ -28,13 +28,15 @@ describe('NumerosDeUnidadService', () => {
     servicio.cargarPara([12, 12]);
     servicio.cargarPara([12]);
     http.expectOne(urlUnidad(12)).flush({ id: 12, numeroInventario: 'MUL-012' });
+    expect(servicio.numeros()).toEqual({ 12: 'MUL-012' });
   });
 
   it('una unidad ya conocida no se vuelve a pedir', () => {
     servicio.cargarPara([12]);
     http.expectOne(urlUnidad(12)).flush({ id: 12, numeroInventario: 'MUL-012' });
     servicio.cargarPara([12]);
-    http.expectNone(urlUnidad(12));
+    expect(http.match(urlUnidad(12))).toHaveLength(0);
+    expect(servicio.numeros()).toEqual({ 12: 'MUL-012' });
   });
 
   it('si inventario falla no se muestra error: el id queda sin número y se podrá intentar de nuevo', () => {
