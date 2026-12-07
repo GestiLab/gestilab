@@ -159,7 +159,7 @@ public class PrestamoServiceImpl implements IPrestamoService {
         Prestamo prestamo = buscarParaCambiarDeEstado(prestamoId);
 
         // SOLICITADO -> ENTREGADO
-        prestamo.entregar();
+        prestamo.entregar(fechaService.hoy());
 
         return guardarYAvisarAInventario(prestamo, EstadoUnidad.PRESTADA);
     }
@@ -171,7 +171,7 @@ public class PrestamoServiceImpl implements IPrestamoService {
         Prestamo prestamo = buscarParaCambiarDeEstado(prestamoId);
 
         // ENTREGADO -> DEVUELTO
-        prestamo.recibir();
+        prestamo.recibir(fechaService.hoy());
 
         return guardarYAvisarAInventario(prestamo, EstadoUnidad.DISPONIBLE);
     }
@@ -191,7 +191,7 @@ public class PrestamoServiceImpl implements IPrestamoService {
         String mimeValidado = ValidadorFotos.validar(contenido, tipoMime);
 
         Prestamo prestamo = buscarParaCambiarDeEstado(prestamoId);
-        prestamo.entregar();
+        prestamo.entregar(fechaService.hoy());
 
         // Solo la clave va a PostgreSQL; la imagen, a S3.
         prestamo.registrarFotoEntrega(subirFoto(contenido, mimeValidado));
@@ -231,7 +231,7 @@ public class PrestamoServiceImpl implements IPrestamoService {
         }
 
         Prestamo prestamo = buscarParaCambiarDeEstado(prestamoId);
-        prestamo.recibir();
+        prestamo.recibir(fechaService.hoy());
 
         prestamo.registrarFotoDevolucion(subirFoto(contenido, mimeValidado));
         prestamo.registrarObservacionDevolucion(observacion);

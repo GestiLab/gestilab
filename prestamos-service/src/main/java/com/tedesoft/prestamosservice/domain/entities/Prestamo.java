@@ -60,6 +60,14 @@ public class Prestamo {
     @Column(name = "fecha_prevista", nullable = false)
     private LocalDate fechaPrevista;
 
+    /** Cuándo se entregó de verdad el equipo (la prevista sale de la regla del tipo; esta, de lo que pasó). */
+    @Column(name = "fecha_entrega")
+    private LocalDate fechaEntrega;
+
+    /** Cuándo volvió de verdad el equipo. Vacía mientras no se haya recibido. */
+    @Column(name = "fecha_devolucion")
+    private LocalDate fechaDevolucion;
+
     /**
      * Clave de la fotografía tomada al entregar la unidad.
      * La imagen se almacena en S3, no en PostgreSQL.
@@ -235,6 +243,17 @@ public class Prestamo {
         this.estado = EstadoPrestamo.ENTREGADO;
     }
 
+    /**
+     * Entrega el préstamo y deja la fecha en que ocurrió. El dominio no consulta el reloj: quien llama pasa hoy (RQ-02).
+     * Si el estado no lo permite, falla sin guardar ninguna fecha.
+     */
+    public void entregar(LocalDate hoy) {
+
+        Objects.requireNonNull(hoy, "La fecha de hoy es obligatoria");   // antes de cambiar nada
+        entregar();
+        this.fechaEntrega = hoy;
+    }
+
     // ==========================================
     // RECIBIR PRESTAMO
     // ==========================================
@@ -249,6 +268,14 @@ public class Prestamo {
         }
 
         this.estado = EstadoPrestamo.DEVUELTO;
+    }
+
+    /** Recibe el préstamo y deja la fecha en que volvió el equipo; igual que {@link #entregar(LocalDate)}. */
+    public void recibir(LocalDate hoy) {
+
+        Objects.requireNonNull(hoy, "La fecha de hoy es obligatoria");   // antes de cambiar nada
+        recibir();
+        this.fechaDevolucion = hoy;
     }
 
     // ==========================================

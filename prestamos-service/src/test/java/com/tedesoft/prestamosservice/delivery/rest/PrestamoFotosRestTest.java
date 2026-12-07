@@ -218,8 +218,8 @@ class PrestamoFotosRestTest {
         MockMultipartFile foto = new MockMultipartFile("foto", "devolucion.jpg", "image/jpeg", contenido);
 
         Prestamo prestamo = crearPrestamo();
-        prestamo.entregar();
-        prestamo.recibir();
+        prestamo.entregar(java.time.LocalDate.of(2026, 11, 17));
+        prestamo.recibir(java.time.LocalDate.of(2026, 11, 18));
         prestamo.registrarObservacionDevolucion("Pantalla rota");
 
         when(prestamoService.recibirConFoto(
@@ -239,7 +239,10 @@ class PrestamoFotosRestTest {
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("DEVUELTO"))
-                .andExpect(jsonPath("$.observacionDevolucion").value("Pantalla rota"));
+                .andExpect(jsonPath("$.observacionDevolucion").value("Pantalla rota"))
+                // Las fechas reales viajan en la respuesta junto a la prevista.
+                .andExpect(jsonPath("$.fechaEntrega").value("2026-11-17"))
+                .andExpect(jsonPath("$.fechaDevolucion").value("2026-11-18"));
     }
 
     @Test

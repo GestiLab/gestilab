@@ -57,6 +57,7 @@ class PrestamoFotosServiceTest {
     @BeforeEach
     void configurar() throws IOException {
 
+        lenient().when(fechaService.hoy()).thenReturn(LocalDate.of(2026, 11, 20));
         lenient().when(fechaService.ahora())
                 .thenReturn(OffsetDateTime.parse(
                         "2026-11-20T10:00:00-05:00"
@@ -145,6 +146,10 @@ class PrestamoFotosServiceTest {
                 resultado.getFotoEntregaClave()
         );
 
+        // La fecha real de entrega es la de hoy, que da el servicio de fechas y no el reloj del sistema.
+        assertEquals(LocalDate.of(2026, 11, 20), resultado.getFechaEntrega());
+        assertNull(resultado.getFechaDevolucion());
+
         verify(prestamoDao).save(prestamo);
 
         verify(eventosPendientes).guardar(
@@ -186,6 +191,8 @@ class PrestamoFotosServiceTest {
                 "prestamos/fotos/devolucion-1",
                 resultado.getFotoDevolucionClave()
         );
+
+        assertEquals(LocalDate.of(2026, 11, 20), resultado.getFechaDevolucion());
 
         verify(prestamoDao).save(prestamo);
 
