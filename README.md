@@ -356,12 +356,12 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 
 ### CI, cobertura y mediciones
 
-- [Ejecución verde de CI en main](https://github.com/GestiLab/gestilab/actions/runs/47712561947) (commit `ca61d47`).
+- [Ejecución verde de CI en main](https://github.com/GestiLab/gestilab/actions/runs/47738813057) (commit `dc4104a`, el sistema final).
 - [Análisis de calidad en SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
-- Informes completos de cobertura (JaCoCo y LCOV): [artefacto `informes-cobertura`](https://github.com/GestiLab/gestilab/actions/runs/47712561947/artifacts/16013284863) de esa ejecución. GitHub lo conserva hasta el 5 de enero de 2027.
+- Informes completos de cobertura (JaCoCo y LCOV): [artefacto `informes-cobertura`](https://github.com/GestiLab/gestilab/actions/runs/47738813057/artifacts/16024929508) de esa ejecución. GitHub lo conserva hasta el 6 de enero de 2027.
 
 [Resumen de cobertura](docs/cobertura/resumen.md): líneas 96,74 % en `inventario-service`,
-94,83 % en `prestamos-service` y 99,26 % en `cliente`; dominio 100 % y 95,23 %.
+94,83 % en `prestamos-service` y 99,20 % en `cliente`; dominio 100 % y 95,23 %.
 
 | Requisito | Procedimiento | Resultado disponible |
 |---|---|---|
