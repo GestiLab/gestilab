@@ -1,5 +1,5 @@
-commit medido : 94ba133 (archivos sin commitear: 1)
-fecha         : 2026-12-06 18:05:50 -05
+commit medido : 4072c2a (archivos sin commitear: 3)
+fecha         : 2026-12-06 21:31:39 -05
 java          : java version "21.0.12" 2026-07-21 LTS
 maven         : Apache Maven 3.10.0 (c43a36b8d67be7e0805a411bc0898af1a51f5472)
 sistema       : Darwin 27.0.0 arm64
