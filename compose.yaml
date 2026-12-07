@@ -45,6 +45,7 @@ services:
     volumes:
         - keycloak_data:/opt/keycloak/data
         - ./keycloak/gestilab-realm.json:/opt/keycloak/data/import/gestilab-realm.json:ro
+        - ./keycloak/temas/gestilab:/opt/keycloak/themes/gestilab:ro
     healthcheck:
       test: ["CMD-SHELL", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q '200'; } 0<>/dev/tcp/localhost/9000"]
       interval: 10s
