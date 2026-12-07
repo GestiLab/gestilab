@@ -2,7 +2,8 @@ import { Injectable, WritableSignal, computed, inject, signal } from '@angular/c
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, catchError, finalize, forkJoin, from, map } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ETIQUETA_ESTADO_PRESTAMO, EstadoPrestamo, FotoDescargada, Prestamo } from '../models/prestamo';
+import { NumerosDeUnidadService } from './numeros-de-unidad.service';
+import { DatosDevolucion, ETIQUETA_ESTADO_PRESTAMO, EstadoPrestamo, FotoDescargada, Prestamo } from '../models/prestamo';
 
 const SIN_FOTO: FotoDescargada = { cargando: false, url: null, error: null };
 
@@ -12,6 +13,7 @@ const SIN_FOTO: FotoDescargada = { cargando: false, url: null, error: null };
 export class PrestamosAuxiliarService {
 
   private readonly http = inject(HttpClient);
+  private readonly numeros = inject(NumerosDeUnidadService);
 
   // La dirección sale del entorno: cambiarla no exige tocar este código.
   private readonly apiUrl = `${environment.prestamosApiUrl}/prestamos`;
@@ -36,6 +38,7 @@ export class PrestamosAuxiliarService {
   private peticionFotos?: Subscription;
 
   // ── Estado público: de solo lectura ─────────────────────────────────────
+  readonly numerosDeUnidad  = this.numeros.numeros;                // id de unidad → número de inventario
   readonly cargando         = this._cargando.asReadonly();
   readonly error            = this._error.asReadonly();
   readonly cargandoCerrados = this._cargandoCerrados.asReadonly();
@@ -66,6 +69,7 @@ export class PrestamosAuxiliarService {
     ]).subscribe({
       next: (listas) => {
         this._prestamos.set(this.sinRepetir([...listas.flat(), ...this.cerrados()]));
+        this.numeros.cargarPara(this._prestamos().map((p) => p.unidadId));
         this._cargando.set(false);
         this._consultado.set(true);
       },
@@ -85,6 +89,7 @@ export class PrestamosAuxiliarService {
     this.peticionCerrados = this.pedir('DEVUELTO').subscribe({
       next: (lista) => {
         this._prestamos.update((actuales) => this.sinRepetir([...actuales, ...lista]));
+        this.numeros.cargarPara(lista.map((p) => p.unidadId));
         this._cargandoCerrados.set(false);
         this._cerradosVisibles.set(true);
       },
@@ -108,8 +113,17 @@ export class PrestamosAuxiliarService {
     this.actuarConFoto(id, 'entregar', foto);
   }
 
-  recibir(id: number, foto: File | null): void {
-    this.actuarConFoto(id, 'recibir', foto);
+  // RF-10: con daño, la unidad queda en revisión y el servicio exige la observación (aquí solo se avisa antes de enviar).
+  recibir(id: number, foto: File | null, devolucion: DatosDevolucion = { conDanio: false, observacion: '' }): void {
+    const observacion = devolucion.observacion.trim();
+    if (devolucion.conDanio && !observacion) {
+      this.avisar(id, 'Escribe la observación del daño antes de recibir.');   // no se llama al servicio
+      return;
+    }
+    this.actuarConFoto(id, 'recibir', foto, (cuerpo) => {
+      if (devolucion.conDanio) cuerpo.append('danio', 'true');
+      if (observacion) cuerpo.append('observacion', observacion);
+    });
   }
 
   enProceso(id: number): boolean {
@@ -171,7 +185,9 @@ export class PrestamosAuxiliarService {
     return [...new Map(prestamos.map((prestamo) => [prestamo.id, prestamo])).values()];
   }
 
-  private actuarConFoto(id: number, accion: 'entregar' | 'recibir', foto: File | null): void {
+  private actuarConFoto(
+    id: number, accion: 'entregar' | 'recibir', foto: File | null, completar?: (cuerpo: FormData) => void,
+  ): void {
     if (!foto) {
       this.avisar(id, `Elige una foto antes de ${accion}.`);   // CA-4: no se llama al servicio
       return;
@@ -179,6 +195,7 @@ export class PrestamosAuxiliarService {
     // Sin Content-Type a mano: el navegador lo pone con el separador (boundary) del multipart.
     const cuerpo = new FormData();
     cuerpo.append('foto', foto);
+    completar?.(cuerpo);
     this.actuar(id, accion, cuerpo);
   }
 

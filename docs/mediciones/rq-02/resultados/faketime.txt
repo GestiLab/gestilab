@@ -1,17 +1,17 @@
-fecha real del contenedor : 2026-12-06 05:47:17
-fecha con libfaketime (+365d): 2027-12-06 05:47:17
+fecha real del contenedor : 2026-12-07 02:33:44
+fecha con libfaketime (+365d): 2027-12-07 02:33:44
 libfaketime               : /usr/lib/faketime/libfaketime.so.1
 
 == inventario-service
-fecha normal    : Tests run: 304, Failures: 0, Errors: 0, Skipped: 3  (código 0)
-fecha adelantada: Tests run: 304, Failures: 0, Errors: 0, Skipped: 3  (código 0, sin variables extra)
+fecha normal    : Tests run: 307, Failures: 0, Errors: 0, Skipped: 3  (código 0)
+fecha adelantada: Tests run: 307, Failures: 0, Errors: 0, Skipped: 3  (código 0, sin variables extra)
 resultado       : IDENTICO
 saltadas en el contenedor (necesitan Docker): 3
    3 SCRUM-21: inventario consume UnidadCambioDeEstado desde RabbitMQ real
 
 == prestamos-service
-fecha normal    : Tests run: 352, Failures: 0, Errors: 0, Skipped: 17  (código 0)
-fecha adelantada: Tests run: 352, Failures: 0, Errors: 0, Skipped: 17  (código 0, sin variables extra)
+fecha normal    : Tests run: 372, Failures: 0, Errors: 0, Skipped: 17  (código 0)
+fecha adelantada: Tests run: 372, Failures: 0, Errors: 0, Skipped: 17  (código 0, sin variables extra)
 resultado       : IDENTICO
 saltadas en el contenedor (necesitan Docker): 17
    11 SCRUM-19: concurrencia contra PostgreSQL real

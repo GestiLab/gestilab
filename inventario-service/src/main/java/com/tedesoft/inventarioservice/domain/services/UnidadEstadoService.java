@@ -51,7 +51,7 @@ public class UnidadEstadoService {
             case NO_APLICABLE -> log.warn("Evento descartado: la unidad {} está {} y no puede pasar a {}",
                     unidadId, estadoAnterior, nuevoEstado);
             case ESTADO_NO_ADMITIDO -> log.warn(
-                    "Evento descartado: el estado {} no se aplica a la unidad {} (solo PRESTADA o DISPONIBLE)",
+                    "Evento descartado: el estado {} no se aplica a la unidad {} (solo PRESTADA, DISPONIBLE o EN_REVISION)",
                     nuevoEstado, unidadId);
             case UNIDAD_INEXISTENTE -> { /* no se produce aquí: se resolvió arriba */ }
         }

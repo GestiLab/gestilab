@@ -25,7 +25,7 @@ inventario-service,com.tedesoft.inventarioservice.domain.entities,ResultadoEvent
 inventario-service,com.tedesoft.inventarioservice.domain.entities,EstadoVisible,0,75,0,7,0,14,0,11,0,7
 inventario-service,com.tedesoft.inventarioservice.domain.entities,TipoEquipo,0,102,0,14,0,25,0,14,0,7
 inventario-service,com.tedesoft.inventarioservice.domain.entities,EstadoUnidad,0,98,0,6,0,19,0,13,0,10
-inventario-service,com.tedesoft.inventarioservice.domain.entities,Unidad,0,136,0,30,0,36,0,21,0,6
+inventario-service,com.tedesoft.inventarioservice.domain.entities,Unidad,0,157,0,40,0,40,0,26,0,6
 inventario-service,com.tedesoft.inventarioservice.delivery.rest,UnidadController,0,84,0,2,0,18,0,6,0,5
 inventario-service,com.tedesoft.inventarioservice.delivery.rest,TipoEquipoController,0,69,0,0,0,14,0,5,0,5
 inventario-service,com.tedesoft.inventarioservice.delivery.rest.dto,UnidadCatalogoUsuarioDto,0,29,0,0,0,6,0,2,0,2

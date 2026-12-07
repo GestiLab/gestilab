@@ -398,6 +398,7 @@ class PrestamoAutorizacionRestTest {
 
         Prestamo pendiente = crearPrestamo(true);
 
+        when(fechaService.hoy()).thenReturn(HOY);
         when(prestamoDao.buscarParaActualizar(1L))
                 .thenReturn(Optional.of(pendiente));
 

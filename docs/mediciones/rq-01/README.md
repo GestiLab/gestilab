@@ -70,20 +70,22 @@ corrida del 28 de noviembre): sin borrar los volúmenes, se usa otro `NOMBRE_TIP
 
 ## Tabla final
 
-Pendiente: la corrida **oficial** sobre la etiqueta del `main` terminado, al cerrar el Sprint 3 (nota en SCRUM-25).
-Mientras tanto, esta es la del **ensayo del 28 de noviembre de 2026**, hecha con el sistema levantado por separado
-(los dos servicios con `java -jar`, PostgreSQL 16, RabbitMQ y Keycloak en Docker; el `docker compose` único es SCRUM-28)
-y con una **etiqueta provisional** local, `rq01-base-provisional`, sobre el commit `5991a0e` (el merge del PR 31).
-Los archivos de la corrida están en `resultados/`.
+Corrida **oficial** del 6 de diciembre de 2026, con el sistema completo levantado con un solo `docker compose up -d --build --wait`
+(los dos servicios, sus bases, Keycloak, RabbitMQ y SeaweedFS) y el repositorio parado en la etiqueta `rq01-base`, que apunta al
+commit `0a3e361`: el sistema con RF-01 a RF-08 y RF-10. Los archivos de la corrida están en `resultados/`.
 
-| Medición | Resultado (ensayo 28-nov) | Umbral |
+| Medición | Resultado | Umbral |
 |---|---|---|
-| Etiqueta y fecha | `rq01-base-provisional`, commit `5991a0e`, 2026-11-28 01:45 (-05:00); provisional, sin subir | registrada |
+| Etiqueta y fecha | `rq01-base`, commit `0a3e361`, 2026-12-06 18:16 (-05:00) | registrada |
 | Archivos modificados en `prestamos-service` | 0 | 0 |
 | Archivos de código modificados en `inventario-service` | 0 | 0 |
 | Registros de datos nuevos en `inventario-service` | 0 (el tipo se creó por la API) | ≤ 1 |
-| Minutos hasta que el tipo quedó operativo | 0,0 (1 s de la parte automática; no incluye el tiempo de una persona) | < 30 |
+| Tiempo hasta que el tipo quedó operativo | 2 s: el cronómetro arrancó antes de pedir los tokens de Keycloak (0,0 min) | < 30 min |
 | Préstamo con autorización y devolución a la duración del tipo | cumple: `PENDIENTE_AUTORIZACION` → `SOLICITADO`, devolución a 5 días | cumple |
-| Pruebas de los dos servicios | 2 de 2 en verde: inventario 268, préstamos 330 (2 omitidas) | 2 de 2 en verde |
+| Pruebas de los dos servicios | 2 de 2 en verde: inventario 307, préstamos 363 (2 omitidas) | 2 de 2 en verde |
 
-Tipo agregado en el ensayo: `Analizador de espectro`, 5 días, autorización obligatoria, con la unidad `ANA-001`.
+Tipo agregado: `Analizador de espectro`, 5 días, autorización obligatoria, con la unidad `ANA-001`.
+
+- **La etiqueta es local.** Para que cualquiera pueda repetir el `git diff --stat` frente a ella hay que subirla: `git push origin rq01-base`. Si el código de los servicios cambia antes de la entrega, hay que crear otra etiqueta sobre el commit final y repetir la corrida (el procedimiento está arriba).
+- **El cronómetro mide la parte automática del cambio.** El cambio es una petición de la API de inventario: no hay archivos que editar ni servicio que recompilar o reiniciar, así que el tiempo es de segundos. La parte humana (decidir el tipo) no se cronometra.
+- **Un ensayo anterior** (28 de noviembre, sobre la etiqueta provisional `rq01-base-provisional`) dio los mismos resultados con el sistema de ese día; la corrida oficial lo reemplaza.

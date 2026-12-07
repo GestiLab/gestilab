@@ -68,7 +68,17 @@ export class AuthService {
       // Keycloak no responde: la app arranca sin sesión y lo avisa (no se queda en blanco).
       this._sinConexion.set(true);
     }
+    this.limpiarDireccion();
     this.sincronizar();
+  }
+
+  // Al volver de Keycloak la librería quita el código y el estado de la dirección, pero deja `iss`
+  // (quién emitió la respuesta). Ya no sirve para nada: se borra para que la dirección quede limpia.
+  private limpiarDireccion(): void {
+    const direccion = new URL(window.location.href);
+    if (!direccion.searchParams.has('iss')) return;
+    direccion.searchParams.delete('iss');
+    window.history.replaceState(window.history.state, '', direccion.pathname + direccion.search + direccion.hash);
   }
 
   // CA-1: manda el navegador a Keycloak (PKCE). La página actual deja de existir.

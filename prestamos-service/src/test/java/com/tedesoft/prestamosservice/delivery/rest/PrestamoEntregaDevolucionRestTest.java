@@ -20,6 +20,7 @@ import java.time.LocalDate;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -95,7 +96,7 @@ class PrestamoEntregaDevolucionRestTest {
         prestamo.entregar();
         prestamo.recibir();
 
-        when(prestamoService.recibirConFoto(eq(1L), any(byte[].class), eq("image/png")))
+        when(prestamoService.recibirConFoto(eq(1L), any(byte[].class), eq("image/png"), eq(false), isNull()))
                 .thenReturn(prestamo);
 
         mockMvc.perform(conFoto("/1/recibir"))
@@ -103,7 +104,7 @@ class PrestamoEntregaDevolucionRestTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.estado").value("DEVUELTO"));
 
-        verify(prestamoService).recibirConFoto(eq(1L), any(byte[].class), eq("image/png"));
+        verify(prestamoService).recibirConFoto(eq(1L), any(byte[].class), eq("image/png"), eq(false), isNull());
     }
 
     @Test
@@ -122,7 +123,7 @@ class PrestamoEntregaDevolucionRestTest {
     @Test
     @DisplayName("Recibir préstamo inexistente responde 404")
     void recibir_inexistente() throws Exception {
-        when(prestamoService.recibirConFoto(eq(99L), any(byte[].class), eq("image/png")))
+        when(prestamoService.recibirConFoto(eq(99L), any(byte[].class), eq("image/png"), eq(false), isNull()))
                 .thenThrow(new RecursoNoEncontradoException(
                         "Préstamo 99 no encontrado"
                 ));
@@ -148,7 +149,7 @@ class PrestamoEntregaDevolucionRestTest {
     @Test
     @DisplayName("Devolución inválida responde 409")
     void recibir_estadoInvalido() throws Exception {
-        when(prestamoService.recibirConFoto(eq(1L), any(byte[].class), eq("image/png")))
+        when(prestamoService.recibirConFoto(eq(1L), any(byte[].class), eq("image/png"), eq(false), isNull()))
                 .thenThrow(new ReglaNegocioException(
                         "No se puede recibir el préstamo"
                 ));

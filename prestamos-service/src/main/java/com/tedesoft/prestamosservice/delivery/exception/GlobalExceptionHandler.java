@@ -2,6 +2,7 @@ package com.tedesoft.prestamosservice.delivery.exception;
 
 import com.tedesoft.prestamosservice.delivery.security.RegistroAccesoRechazado;
 import com.tedesoft.prestamosservice.delivery.security.RespuestaErrorSeguridad;
+import com.tedesoft.prestamosservice.domain.exception.DatosInvalidosException;
 import com.tedesoft.prestamosservice.domain.exception.DependenciaNoDisponibleException;
 import com.tedesoft.prestamosservice.domain.exception.DependenciaRechazadaException;
 import com.tedesoft.prestamosservice.domain.exception.RecursoNoEncontradoException;
@@ -40,6 +41,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> reglaNegocio(ReglaNegocioException ex) {
         log.warn("Regla de negocio: {}", ex.getMessage());
         return construir(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(DatosInvalidosException.class)
+    public ResponseEntity<ApiErrorResponse> datosInvalidos(DatosInvalidosException ex) {
+        log.warn("Datos inválidos: {}", ex.getMessage());
+        return construir(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
     }
 
     @ExceptionHandler(FotoInvalidaException.class)

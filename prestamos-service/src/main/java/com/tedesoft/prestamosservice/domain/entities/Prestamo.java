@@ -60,6 +60,14 @@ public class Prestamo {
     @Column(name = "fecha_prevista", nullable = false)
     private LocalDate fechaPrevista;
 
+    /** Cuándo se entregó de verdad el equipo (la prevista sale de la regla del tipo; esta, de lo que pasó). */
+    @Column(name = "fecha_entrega")
+    private LocalDate fechaEntrega;
+
+    /** Cuándo volvió de verdad el equipo. Vacía mientras no se haya recibido. */
+    @Column(name = "fecha_devolucion")
+    private LocalDate fechaDevolucion;
+
     /**
      * Clave de la fotografía tomada al entregar la unidad.
      * La imagen se almacena en S3, no en PostgreSQL.
@@ -70,6 +78,13 @@ public class Prestamo {
     /** Clave de la fotografía tomada al recibir la unidad. */
     @Column(name = "foto_devolucion_clave", length = 255)
     private String fotoDevolucionClave;
+
+    /** Máximo de caracteres de la observación escrita al recibir la unidad (RF-10). */
+    public static final int MAXIMO_OBSERVACION_DEVOLUCION = 500;
+
+    /** Lo que el auxiliar escribió al recibir la unidad, por ejemplo el daño que vio (RF-10); null si no escribió nada. */
+    @Column(name = "observacion_devolucion", length = MAXIMO_OBSERVACION_DEVOLUCION)
+    private String observacionDevolucion;
 
     // ==========================================
     // CONSTRUCTOR
@@ -228,6 +243,17 @@ public class Prestamo {
         this.estado = EstadoPrestamo.ENTREGADO;
     }
 
+    /**
+     * Entrega el préstamo y deja la fecha en que ocurrió. El dominio no consulta el reloj: quien llama pasa hoy (RQ-02).
+     * Si el estado no lo permite, falla sin guardar ninguna fecha.
+     */
+    public void entregar(LocalDate hoy) {
+
+        Objects.requireNonNull(hoy, "La fecha de hoy es obligatoria");   // antes de cambiar nada
+        entregar();
+        this.fechaEntrega = hoy;
+    }
+
     // ==========================================
     // RECIBIR PRESTAMO
     // ==========================================
@@ -242,6 +268,44 @@ public class Prestamo {
         }
 
         this.estado = EstadoPrestamo.DEVUELTO;
+    }
+
+    /** Recibe el préstamo y deja la fecha en que volvió el equipo; igual que {@link #entregar(LocalDate)}. */
+    public void recibir(LocalDate hoy) {
+
+        Objects.requireNonNull(hoy, "La fecha de hoy es obligatoria");   // antes de cambiar nada
+        recibir();
+        this.fechaDevolucion = hoy;
+    }
+
+    // ==========================================
+    // OBSERVACION DE LA DEVOLUCION (RF-10)
+    // ==========================================
+
+    /** Guarda la observación sin espacios de más; en blanco equivale a no haber escrito nada. */
+    public void registrarObservacionDevolucion(String observacion) {
+
+        if (this.estado != EstadoPrestamo.DEVUELTO) {
+
+            throw new IllegalStateException(
+                    "Solo se puede registrar la observación de un préstamo devuelto");
+        }
+
+        if (observacion == null || observacion.isBlank()) {
+
+            this.observacionDevolucion = null;
+            return;
+        }
+
+        String limpia = observacion.strip();
+
+        if (limpia.length() > MAXIMO_OBSERVACION_DEVOLUCION) {
+
+            throw new ReglaNegocioException(
+                    "La observación no puede superar " + MAXIMO_OBSERVACION_DEVOLUCION + " caracteres");
+        }
+
+        this.observacionDevolucion = limpia;
     }
 
     // ==========================================

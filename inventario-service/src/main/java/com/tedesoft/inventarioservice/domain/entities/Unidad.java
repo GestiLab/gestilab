@@ -82,8 +82,17 @@ public class Unidad {
         Objects.requireNonNull(nuevoEstado, "El estado del evento es obligatorio");
         Objects.requireNonNull(fechaEvento, "La fecha del evento es obligatoria");
 
-        if (nuevoEstado != EstadoUnidad.PRESTADA && nuevoEstado != EstadoUnidad.DISPONIBLE) {
+        if (nuevoEstado != EstadoUnidad.PRESTADA && nuevoEstado != EstadoUnidad.DISPONIBLE
+                && nuevoEstado != EstadoUnidad.EN_REVISION) {
             return ResultadoEventoEstado.ESTADO_NO_ADMITIDO;
+        }
+        // RF-10: una devolución con daño deja la unidad EN_REVISION. Solo sale de PRESTADA: una unidad que
+        // nadie tenía prestada no puede llegar a revisión por un evento de devolución.
+        if (nuevoEstado == EstadoUnidad.EN_REVISION && estado == EstadoUnidad.EN_REVISION) {
+            return ResultadoEventoEstado.SIN_CAMBIO;   // el mismo evento reentregado por el broker
+        }
+        if (nuevoEstado == EstadoUnidad.EN_REVISION && estado != EstadoUnidad.PRESTADA) {
+            return ResultadoEventoEstado.NO_APLICABLE;
         }
         if (estado != EstadoUnidad.PRESTADA && estado != EstadoUnidad.DISPONIBLE) {
             return ResultadoEventoEstado.NO_APLICABLE;

@@ -11,7 +11,19 @@ export interface Prestamo {
   duracionAplicadaDias: number;
   fechaSolicitud: string;             // "AAAA-MM-DD"
   fechaDevolucionPrevista: string;    // "AAAA-MM-DD"
+  fechaEntrega?: string | null;       // cuándo se entregó de verdad; los préstamos viejos no la traen
+  fechaDevolucion?: string | null;    // cuándo volvió de verdad
+  observacionDevolucion?: string | null;   // lo que escribió el auxiliar al recibir (RF-10); null si no escribió nada
 }
+
+// Lo que el auxiliar agrega al recibir una unidad (RF-10).
+export interface DatosDevolucion {
+  conDanio: boolean;
+  observacion: string;
+}
+
+// Mismo tope que el servicio (Prestamo.MAXIMO_OBSERVACION_DEVOLUCION); el servicio es quien lo hace cumplir.
+export const MAXIMO_OBSERVACION = 500;
 
 // Una foto que se está bajando, que ya se puede mostrar o que no se pudo bajar.
 export interface FotoDescargada {

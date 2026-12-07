@@ -62,7 +62,7 @@ Cada `401` y `403` deja una línea en el registro `gestilab.seguridad` con fecha
 
 ## Evento `UnidadCambioDeEstado` (SCRUM-21)
 
-`inventario-service` escucha el evento que publica `prestamos-service` y deja la unidad como `PRESTADA` o `DISPONIBLE`. El formato del mensaje y cómo se publica están en el README de `prestamos-service`.
+`inventario-service` escucha el evento que publica `prestamos-service` y deja la unidad como `PRESTADA` o `DISPONIBLE`, o `EN_REVISION` cuando la devolución llega con daño (RF-10: solo desde `PRESTADA`). El formato del mensaje y cómo se publica están en el README de `prestamos-service`.
 
 | Dato | Valor |
 |---|---|

@@ -360,13 +360,13 @@ si otro contenedor publica el mismo puerto, `localhost` puede llegar a ese conte
 - [Análisis de calidad en SonarCloud](https://sonarcloud.io/dashboard?id=GestiLab_gestilab).
 - Informes completos de cobertura (JaCoCo y LCOV): [artefacto `informes-cobertura`](https://github.com/GestiLab/gestilab/actions/runs/47712561947/artifacts/16013284863) de esa ejecución. GitHub lo conserva hasta el 5 de enero de 2027.
 
-[Resumen de cobertura](docs/cobertura/resumen.md): líneas 96,72 % en `inventario-service`,
-94,56 % en `prestamos-service` y 99,17 % en `cliente`; dominio 100 % y 94,48 %.
+[Resumen de cobertura](docs/cobertura/resumen.md): líneas 96,74 % en `inventario-service`,
+94,83 % en `prestamos-service` y 99,26 % en `cliente`; dominio 100 % y 95,23 %.
 
 | Requisito | Procedimiento | Resultado disponible |
 |---|---|---|
-| RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | **Provisional** ([resultados](docs/mediciones/rq-01/resultados/resumen.md), etiqueta `rq01-base-provisional`, commit `5991a0e`): 0 archivos modificados en `prestamos-service`, 0 archivos de código en `inventario-service`, 0 registros de datos nuevos, tipo operativo en 0,0 min y préstamo de 5 días con autorización correcto. Falta la corrida oficial sobre la etiqueta del `main` de entrega. |
-| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | [Cumple las cinco mediciones](docs/mediciones/rq-02/README.md#tabla-final) (corrida del 6 de diciembre de 2026 sobre `main`, commit `a05b65d`): cobertura del dominio de 100,0 % en `inventario-service` y 94,5 % en `prestamos-service`, conjunto completo en 23 s y 34 s, 0 llamadas al reloj del sistema, resultado idéntico con la fecha adelantada un año y regla del retraso invertida detectada por 7 pruebas. Más detalle en el [resumen de cobertura](docs/cobertura/resumen.md). |
+| RQ-01 Modificabilidad | [Medir RQ-01](docs/mediciones/rq-01/README.md) | [Cumple](docs/mediciones/rq-01/README.md#tabla-final) (corrida oficial del 6 de diciembre de 2026 sobre la etiqueta `rq01-base`, commit `0a3e361`, con el sistema levantado con `docker compose`): 0 archivos modificados en `prestamos-service`, 0 archivos de código y 0 registros de datos nuevos en `inventario-service`, tipo operativo en 2 s y préstamo de 5 días con autorización correcto, con las pruebas de los dos servicios en verde. [Resultados](docs/mediciones/rq-01/resultados/resumen.md). |
+| RQ-02 Testabilidad | [Medir RQ-02](docs/mediciones/rq-02/README.md) | [Cumple las cinco mediciones](docs/mediciones/rq-02/README.md#tabla-final) (corrida del 6 de diciembre de 2026, commit `4072c2a`, con RF-10, las fechas reales y el código de la unidad): cobertura del dominio de 100,0 % en `inventario-service` y 95,2 % en `prestamos-service`, conjunto completo en 24 s y 36 s, 0 llamadas al reloj del sistema, resultado idéntico con la fecha adelantada un año y regla del retraso invertida detectada por 7 pruebas. Más detalle en el [resumen de cobertura](docs/cobertura/resumen.md). |
 | RQ-03 Seguridad | [Medir RQ-03](docs/mediciones/rq-03/README.md) | [Cumple los seis criterios y las cuatro pruebas complementarias](docs/mediciones/rq-03/resultados/informe.md) (corrida con `docker compose`): 11 de 11 rutas del auxiliar con 403, 16 de 16 filas de la matriz y 19 de 19 peticiones sin token válido con 401. La misma medición contra el clúster de Kubernetes también cumple los diez puntos: [informe](docs/mediciones/rq-03/resultados-k8s/informe.md). |
 
 ### Despliegue

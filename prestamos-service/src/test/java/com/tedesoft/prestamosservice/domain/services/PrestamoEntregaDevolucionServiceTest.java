@@ -45,6 +45,7 @@ class PrestamoEntregaDevolucionServiceTest {
 
     @BeforeEach
     void configurar() {
+        lenient().when(fechaService.hoy()).thenReturn(LocalDate.of(2026, 11, 20));
         lenient().when(fechaService.ahora())
                 .thenReturn(OffsetDateTime.parse("2026-11-20T10:00:00-05:00"));
         servicio = new PrestamoServiceImpl(

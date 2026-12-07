@@ -171,6 +171,11 @@ curl -X PATCH http://localhost:8090/api/v1/prestamos-service/prestamos/1/entrega
 |---|---|---|---|
 | `PATCH /prestamos/{id}/entregar` | `SOLICITADO` | `ENTREGADO` | `UnidadCambioDeEstado` con `nuevoEstado = PRESTADA` |
 | `PATCH /prestamos/{id}/recibir` | `ENTREGADO` | `DEVUELTO` | `UnidadCambioDeEstado` con `nuevoEstado = DISPONIBLE` |
+| `PATCH /prestamos/{id}/recibir?danio=true` (RF-10) | `ENTREGADO` | `DEVUELTO` | `UnidadCambioDeEstado` con `nuevoEstado = EN_REVISION` |
+
+**Devolución con daño (RF-10, opcional).** `recibir` acepta dos partes más: `danio` (`true` o `false`, por omisión `false`) y `observacion` (texto de hasta 500 caracteres). Con `danio=true` la unidad queda `EN_REVISION` en vez de `DISPONIBLE` y la observación es obligatoria: sin ella responde `400` antes de subir la foto o tocar el préstamo. Sin daño la observación es opcional. La observación se guarda en el préstamo (`observacion_devolucion`) y la devuelve `PrestamoResponseDto`; la unidad en inventario solo cambia de estado, no recibe el texto. Una unidad en revisión no aparece entre las disponibles del catálogo y solo una persona la devuelve a `DISPONIBLE` editándola.
+
+**Fechas reales.** Además de `fechaDevolucionPrevista` (sale de la regla del tipo), el préstamo guarda cuándo ocurrió de verdad cada paso: `fechaEntrega` al entregar y `fechaDevolucion` al recibir (`fecha_entrega` y `fecha_devolucion`, columnas nuevas y opcionales). La fecha de hoy la da `IFechaService`, no el reloj del sistema, y `Prestamo.entregar(hoy)` / `recibir(hoy)` la reciben por parámetro (RQ-02). Los préstamos cerrados antes de este cambio las devuelven en `null` y el cliente no inventa ninguna.
 
 Un estado que no corresponde (entregar uno ya entregado, recibir uno sin entregar) responde `409` con el estado actual, no sube la foto y no publica ningún evento. Un préstamo inexistente responde `404`. Si dos personas entregan el mismo préstamo a la vez, la fila se bloquea: una entrega y la otra recibe `409`, y se registra un solo evento.
 

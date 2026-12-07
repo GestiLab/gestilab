@@ -3,12 +3,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Retraso } from '../models/retraso';
+import { NumerosDeUnidadService } from './numeros-de-unidad.service';
 
 // providedIn: 'root' → una sola instancia para toda la app, igual que el catálogo.
 @Injectable({ providedIn: 'root' })
 export class RetrasosService {
 
   private readonly http = inject(HttpClient);
+  private readonly numeros = inject(NumerosDeUnidadService);
 
   // La dirección sale del entorno: cambiarla no exige tocar este código.
   private readonly apiUrl = `${environment.prestamosApiUrl}/prestamos/retrasos`;
@@ -23,6 +25,7 @@ export class RetrasosService {
 
   // ── Estado público: de solo lectura ─────────────────────────────────────
   readonly retrasos = this._retrasos.asReadonly();
+  readonly numerosDeUnidad = this.numeros.numeros;   // id de unidad → número de inventario
   readonly cargando = this._cargando.asReadonly();
   readonly error    = this._error.asReadonly();
 
@@ -43,6 +46,7 @@ export class RetrasosService {
     this.peticionActual = this.http.get<Retraso[]>(this.apiUrl).subscribe({
       next: (lista) => {
         this._retrasos.set(lista);
+        this.numeros.cargarPara(lista.map((r) => r.unidadId));
         this._cargando.set(false);
         this._consultado.set(true);
       },
