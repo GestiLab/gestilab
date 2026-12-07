@@ -27,6 +27,8 @@ describe('RetrasosService', () => {
   // Falla si quedó alguna petición sin responder: ninguna prueba toca la red real.
   afterEach(() => {
     vi.useRealTimers();
+    // Los números de inventario se piden aparte; las pruebas que no los miran los descartan aquí.
+    http.match((r) => r.url.startsWith(`${environment.apiUrl}/unidades/`));
     http.verify();
   });
 

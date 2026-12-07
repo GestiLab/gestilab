@@ -11,6 +11,8 @@ export interface Prestamo {
   duracionAplicadaDias: number;
   fechaSolicitud: string;             // "AAAA-MM-DD"
   fechaDevolucionPrevista: string;    // "AAAA-MM-DD"
+  fechaEntrega?: string | null;       // cuándo se entregó de verdad; los préstamos viejos no la traen
+  fechaDevolucion?: string | null;    // cuándo volvió de verdad
   observacionDevolucion?: string | null;   // lo que escribió el auxiliar al recibir (RF-10); null si no escribió nada
 }
 

@@ -166,6 +166,12 @@ interface Vista { nombre: string; url: string | null; }
                       <dl class="fechas">
                         <div><dt>Solicitado el</dt><dd><time [attr.datetime]="prestamo.fechaSolicitud">{{ formatearFecha(prestamo.fechaSolicitud) }}</time></dd></div>
                         <div><dt>Devolución prevista el</dt><dd><time [attr.datetime]="prestamo.fechaDevolucionPrevista">{{ formatearFecha(prestamo.fechaDevolucionPrevista) }}</time></dd></div>
+                        @if (prestamo.fechaEntrega) {
+                          <div><dt>Entregado el</dt><dd><time [attr.datetime]="prestamo.fechaEntrega">{{ formatearFecha(prestamo.fechaEntrega) }}</time></dd></div>
+                        }
+                        @if (prestamo.fechaDevolucion) {
+                          <div><dt>Devuelto el</dt><dd><time [attr.datetime]="prestamo.fechaDevolucion">{{ formatearFecha(prestamo.fechaDevolucion) }}</time></dd></div>
+                        }
                       </dl>
                       @if (prestamo.observacionDevolucion) {
                         <dl class="observacion"><dt>Observación al recibir: </dt><dd>{{ prestamo.observacionDevolucion }}</dd></dl>
@@ -293,7 +299,7 @@ interface Vista { nombre: string; url: string | null; }
         <span class="insignia" aria-hidden="true"><app-icono nombre="i-equipo" /></span>
         <div class="tarjeta-titulos">
           <app-etiqueta-prestamo [estado]="prestamo.estado" />
-          <h3>Préstamo {{ prestamo.id }} · Unidad {{ prestamo.unidadId }}</h3>
+          <h3>Préstamo {{ prestamo.id }} · Unidad {{ servicio.numerosDeUnidad()[prestamo.unidadId] ?? prestamo.unidadId }}</h3>
           <p class="persona"><app-icono nombre="i-usuario" /><span>Solicitante: {{ prestamo.solicitanteId }}</span></p>
         </div>
       </div>

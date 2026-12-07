@@ -2,6 +2,7 @@ import { Injectable, WritableSignal, computed, inject, signal } from '@angular/c
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, catchError, finalize, forkJoin, from, map } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { NumerosDeUnidadService } from './numeros-de-unidad.service';
 import { DatosDevolucion, ETIQUETA_ESTADO_PRESTAMO, EstadoPrestamo, FotoDescargada, Prestamo } from '../models/prestamo';
 
 const SIN_FOTO: FotoDescargada = { cargando: false, url: null, error: null };
@@ -12,6 +13,7 @@ const SIN_FOTO: FotoDescargada = { cargando: false, url: null, error: null };
 export class PrestamosAuxiliarService {
 
   private readonly http = inject(HttpClient);
+  private readonly numeros = inject(NumerosDeUnidadService);
 
   // La dirección sale del entorno: cambiarla no exige tocar este código.
   private readonly apiUrl = `${environment.prestamosApiUrl}/prestamos`;
@@ -36,6 +38,7 @@ export class PrestamosAuxiliarService {
   private peticionFotos?: Subscription;
 
   // ── Estado público: de solo lectura ─────────────────────────────────────
+  readonly numerosDeUnidad  = this.numeros.numeros;                // id de unidad → número de inventario
   readonly cargando         = this._cargando.asReadonly();
   readonly error            = this._error.asReadonly();
   readonly cargandoCerrados = this._cargandoCerrados.asReadonly();
@@ -66,6 +69,7 @@ export class PrestamosAuxiliarService {
     ]).subscribe({
       next: (listas) => {
         this._prestamos.set(this.sinRepetir([...listas.flat(), ...this.cerrados()]));
+        this.numeros.cargarPara(this._prestamos().map((p) => p.unidadId));
         this._cargando.set(false);
         this._consultado.set(true);
       },
@@ -85,6 +89,7 @@ export class PrestamosAuxiliarService {
     this.peticionCerrados = this.pedir('DEVUELTO').subscribe({
       next: (lista) => {
         this._prestamos.update((actuales) => this.sinRepetir([...actuales, ...lista]));
+        this.numeros.cargarPara(lista.map((p) => p.unidadId));
         this._cargandoCerrados.set(false);
         this._cerradosVisibles.set(true);
       },

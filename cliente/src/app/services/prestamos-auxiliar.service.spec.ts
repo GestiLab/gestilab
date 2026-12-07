@@ -49,6 +49,8 @@ describe('PrestamosAuxiliarService', () => {
 
   // Falla si quedó alguna petición sin responder: ninguna prueba toca la red real.
   afterEach(() => {
+    // Los números de inventario se piden aparte; las pruebas que no los miran los descartan aquí.
+    http.match((r) => r.url.startsWith(`${environment.apiUrl}/unidades/`));
     http.verify();
     vi.unstubAllGlobals();
   });
@@ -273,7 +275,7 @@ describe('PrestamosAuxiliarService', () => {
     cargar();
     servicio.autorizar(1);
     servicio.cargar();
-    const viejas = http.match((r) => r.method === 'GET');
+    const viejas = http.match((r) => r.method === 'GET' && r.url.startsWith(url));   // las listas, no los números de inventario
     accion(1, 'autorizar').flush(prestamo(1, 'SOLICITADO'));
 
     expect(viejas.every((p) => p.cancelled)).toBe(true);

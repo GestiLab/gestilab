@@ -77,6 +77,8 @@ describe('Auxiliar (pantalla)', () => {
 
   afterEach(() => {
     fixture.destroy();
+    // Los números de inventario se piden aparte; las pruebas que no los miran los descartan aquí.
+    http.match((r) => r.url.startsWith(`${environment.apiUrl}/unidades/`));
     http.verify();
     vi.unstubAllGlobals();
   });
@@ -98,6 +100,15 @@ describe('Auxiliar (pantalla)', () => {
     await ir('En préstamo');
     expect(tarjetas('recibir').length).toBe(1);
     expect(texto(tarjetas('recibir')[0].querySelector('.etiqueta'))).toBe('Entregado');
+  });
+
+  it('la tarjeta nombra la unidad por su número de inventario, no por su id interno', async () => {
+    await abrir();
+    expect(texto(tarjetas('autorizar')[0].querySelector('h3'))).toBe('Préstamo 1 · Unidad 11');   // mientras llega
+
+    http.expectOne(`${environment.apiUrl}/unidades/11`).flush({ id: 11, numeroInventario: 'POR-011' });
+    await pintar();
+    expect(texto(tarjetas('autorizar')[0].querySelector('h3'))).toBe('Préstamo 1 · Unidad POR-011');
   });
 
   it('las pestañas son accesibles: tablist, una seleccionada, y el panel apunta a su pestaña', async () => {
@@ -304,6 +315,29 @@ describe('Auxiliar (pantalla)', () => {
       const peticion = http.expectOne(`${url}/3/recibir`);
       expect((peticion.request.body as FormData).has('danio')).toBe(false);
       peticion.flush(prestamo(3, 'DEVUELTO'));
+    });
+
+    it('la pestaña Devueltos muestra cuándo se entregó y cuándo volvió de verdad, además de la fecha prevista', async () => {
+      await abrir();
+      await ir('Devueltos');
+      lista('DEVUELTO').flush([{ ...prestamo(4, 'DEVUELTO'), fechaEntrega: '2026-11-21', fechaDevolucion: '2026-11-26' }]);
+      await pintar();
+
+      expect(fechas(tarjetas('cerrados')[0])).toEqual({
+        'Solicitado el': '20/11/2026',
+        'Devolución prevista el': '27/11/2026',
+        'Entregado el': '21/11/2026',
+        'Devuelto el': '26/11/2026',
+      });
+    });
+
+    it('un préstamo cerrado antes de que se guardaran las fechas no inventa ninguna', async () => {
+      await abrir();
+      await ir('Devueltos');
+      lista('DEVUELTO').flush([prestamo(4, 'DEVUELTO')]);
+      await pintar();
+
+      expect(fechas(tarjetas('cerrados')[0])).toEqual({ 'Solicitado el': '20/11/2026', 'Devolución prevista el': '27/11/2026' });
     });
 
     it('la pestaña Devueltos muestra la observación que quedó escrita', async () => {

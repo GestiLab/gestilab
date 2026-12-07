@@ -52,7 +52,11 @@ describe('Retrasos (pantalla)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Los números de inventario se piden aparte; las pruebas que no los miran los descartan aquí.
+    http.match((r) => r.url.startsWith(`${environment.apiUrl}/unidades/`));
+    http.verify();
+  });
 
   it('SCRUM-38 CA-1: muestra una tarjeta por préstamo con unidad, persona, fecha y días de retraso, en el orden del servicio', async () => {
     await abrirConRespuesta(RETRASOS);
@@ -64,6 +68,17 @@ describe('Retrasos (pantalla)', () => {
     expect(texto(tarjetas()[1].querySelector('h3')!)).toBe('Unidad 31');
     expect(datos(tarjetas()[1])).toEqual({ Persona: 'sub-luis', 'Debía devolverlo el': '10/11/2026' });
     expect(texto(tarjetas()[1].querySelector('.etiqueta--retraso')!)).toBe('16 días de retraso');
+  });
+
+  it('muestra el número de inventario de la unidad (y el id mientras no llega)', async () => {
+    await abrirConRespuesta(RETRASOS);
+    expect(texto(tarjetas()[0].querySelector('h3')!)).toBe('Unidad 12');
+
+    http.expectOne(`${environment.apiUrl}/unidades/12`).flush({ id: 12, numeroInventario: 'MUL-012' });
+    http.expectOne(`${environment.apiUrl}/unidades/31`).flush({ id: 31, numeroInventario: 'POR-031' });
+    await pintar();
+    expect(texto(tarjetas()[0].querySelector('h3')!)).toBe('Unidad MUL-012');
+    expect(texto(tarjetas()[1].querySelector('h3')!)).toBe('Unidad POR-031');
   });
 
   it('muestra destacada la cifra de préstamos con retraso en la región de estado', async () => {

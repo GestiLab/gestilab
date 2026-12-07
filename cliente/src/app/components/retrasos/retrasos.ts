@@ -76,7 +76,7 @@ import { formatearFecha } from '../../utils/formato';
               <div class="tarjeta-cabecera">
                 <span class="insignia" aria-hidden="true"><app-icono nombre="i-equipo" /></span>
                 <div class="tarjeta-titulos">
-                  <h3>Unidad {{ retraso.unidadId }}</h3>
+                  <h3>Unidad {{ retrasos.numerosDeUnidad()[retraso.unidadId] ?? retraso.unidadId }}</h3>
                   <p>Préstamo {{ retraso.prestamoId }}</p>
                 </div>
                 <span class="etiqueta etiqueta--retraso">

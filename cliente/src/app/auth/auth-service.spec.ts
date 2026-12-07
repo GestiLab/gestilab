@@ -189,4 +189,30 @@ describe('AuthService', () => {
       expect(auth.token).toBe('abc.def.ghi');
     });
   });
+  describe('dirección limpia al volver de Keycloak', () => {
+    afterEach(() => history.replaceState(null, '', '/'));
+
+    it('quita el parámetro iss y conserva el resto de la dirección', async () => {
+      history.replaceState(null, '', '/catalogo?iss=http%3A%2F%2Flocalhost%3A8180%2Frealms%2Fgestilab&q=1#x');
+      const auth = crear();
+      await auth.iniciar();
+      expect(location.pathname).toBe('/catalogo');
+      expect(location.search).toBe('?q=1');
+      expect(location.hash).toBe('#x');
+    });
+
+    it('si el único parámetro era iss, no queda ningún signo de interrogación', async () => {
+      history.replaceState(null, '', '/?iss=http%3A%2F%2Flocalhost%3A8180%2Frealms%2Fgestilab');
+      const auth = crear();
+      await auth.iniciar();
+      expect(location.pathname + location.search).toBe('/');
+    });
+
+    it('una dirección sin iss queda exactamente igual', async () => {
+      history.replaceState(null, '', '/retrasos?pagina=2');
+      const auth = crear();
+      await auth.iniciar();
+      expect(location.pathname + location.search).toBe('/retrasos?pagina=2');
+    });
+  });
 });

@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Prestamo } from '../models/prestamo';
-import { Unidad } from '../models/unidad';
+import { NumerosDeUnidadService } from './numeros-de-unidad.service';
 
 // providedIn: 'root' → una sola instancia para toda la app: el catálogo solicita
 // y la pantalla "Mis préstamos" lista, las dos con este mismo servicio.
@@ -11,10 +11,10 @@ import { Unidad } from '../models/unidad';
 export class PrestamosService {
 
   private readonly http = inject(HttpClient);
+  private readonly numeros = inject(NumerosDeUnidadService);
 
   // La dirección sale del entorno: cambiarla no exige tocar este código.
   private readonly apiUrl = `${environment.prestamosApiUrl}/prestamos`;
-  private readonly unidadesUrl = `${environment.apiUrl}/unidades`;   // inventario: solo para nombrar la unidad
 
   // ── Estado privado: solo este servicio puede escribirlo ─────────────────
   // Lista "Mis préstamos"
@@ -22,7 +22,6 @@ export class PrestamosService {
   private readonly _cargando     = signal(false);
   private readonly _error        = signal<string | null>(null);
   private readonly _consultado   = signal(false);   // ¿ya llegó al menos una respuesta?
-  private readonly _numerosDeUnidad = signal<Record<number, string | undefined>>({});   // id de unidad → número de inventario
   // Solicitud de una unidad
   private readonly _solicitando    = signal(false);
   private readonly _solicitado     = signal<Prestamo | null>(null);
@@ -39,7 +38,7 @@ export class PrestamosService {
   readonly solicitado     = this._solicitado.asReadonly();
   readonly errorSolicitud = this._errorSolicitud.asReadonly();
   readonly unidadSolicitada = this._unidadSolicitada.asReadonly();
-  readonly numerosDeUnidad  = this._numerosDeUnidad.asReadonly();
+  readonly numerosDeUnidad  = this.numeros.numeros;                 // id de unidad → número de inventario
 
   // Respondió bien y la persona no tiene préstamos.
   readonly sinPrestamos = computed(
@@ -65,7 +64,7 @@ export class PrestamosService {
         this._misPrestamos.set(lista);
         this._cargando.set(false);
         this._consultado.set(true);
-        this.cargarNumeros(lista);
+        this.numeros.cargarPara(lista.map((p) => p.unidadId));
       },
       error: (err: HttpErrorResponse) => {
         this._error.set(this.describirErrorLista(err));
@@ -76,19 +75,6 @@ export class PrestamosService {
 
   reintentar(): void {
     this.cargarMisPrestamos();
-  }
-
-  // El préstamo solo trae el id de la unidad; el número de inventario (el que la persona reconoce) lo tiene inventario.
-  // Es un adorno de la lista: si inventario no responde, se queda el id y no se muestra ningún error.
-  private cargarNumeros(lista: Prestamo[]): void {
-    const conocidos = this._numerosDeUnidad();
-    for (const id of new Set(lista.map((p) => p.unidadId))) {
-      if (conocidos[id]) continue;
-      this.http.get<Unidad>(`${this.unidadesUrl}/${id}`).subscribe({
-        next: (unidad) => this._numerosDeUnidad.update((numeros) => ({ ...numeros, [id]: unidad.numeroInventario })),
-        error: () => {},
-      });
-    }
   }
 
   // ── Solicitar una unidad (SCRUM-35 CA-1, CA-2, CA-3, CA-5) ───────────────────────
